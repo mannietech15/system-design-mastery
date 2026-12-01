@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" width="900" height="380" role="img" aria-label="Left: a token bucket refilled at 10 tokens per second; each request takes one token and an empty bucket rejects. Right: a sliding window counter estimating requests as previous count times overlap plus current count.">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8B919B"/>
+    </marker>
+  </defs>
+  <!-- Opaque background so the diagram reads the same in GitHub light and dark mode. -->
+  <rect width="900" height="380" rx="12" fill="#0B0D10" stroke="#262B33" stroke-width="1.5"/>
+  <line x1="450" y1="30" x2="450" y2="350" stroke="#262B33" stroke-width="1.5"/>
+
+  <g font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+    <!-- ===== Left: token bucket ===== -->
+    <text x="40" y="52" font-size="22" font-weight="700" fill="#ECE8E1">Token bucket</text>
+    <text x="40" y="76" font-size="14" fill="#8B919B">allows bursts, then a steady rate</text>
+
+    <text x="150" y="108" font-size="15" fill="#3DD6B5">+10 tokens / second</text>
+    <line x1="210" y1="116" x2="210" y2="146" stroke="#8B919B" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <path d="M120,150 L300,150 L280,280 L140,280 Z" fill="#12151A" stroke="#FFB224" stroke-width="2.5"/>
+    <g fill="#3DD6B5">
+      <circle cx="170" cy="262" r="10"/><circle cx="196" cy="262" r="10"/>
+      <circle cx="222" cy="262" r="10"/><circle cx="248" cy="262" r="10"/>
+      <circle cx="183" cy="240" r="10"/><circle cx="209" cy="240" r="10"/>
+      <circle cx="235" cy="240" r="10"/>
+    </g>
+    <text x="210" y="200" font-size="14" fill="#8B919B" text-anchor="middle">capacity = 10</text>
+    <text x="210" y="218" font-size="14" fill="#8B919B" text-anchor="middle">(biggest burst)</text>
+
+    <line x1="300" y1="250" x2="380" y2="250" stroke="#8B919B" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="310" y="238" font-size="14" fill="#ECE8E1">1 token</text>
+    <text x="310" y="272" font-size="14" fill="#ECE8E1">per request</text>
+
+    <text x="40" y="318" font-size="15" fill="#ECE8E1">Token left: allow the request.</text>
+    <text x="40" y="340" font-size="15" fill="#FF5A4E">Bucket empty: reject (HTTP 429).</text>
+
+    <!-- ===== Right: sliding window counter ===== -->
+    <text x="480" y="52" font-size="22" font-weight="700" fill="#ECE8E1">Sliding window counter</text>
+    <text x="480" y="76" font-size="14" fill="#8B919B">2 counters estimate "requests in the last 1 s"</text>
+
+    <!-- Rolling window: from (now - 1 s) to now. -->
+
+    <text x="634" y="98" font-size="14" fill="#ECE8E1" text-anchor="middle">last 1 s</text>
+
+    <!-- Previous fixed window [0 s, 1 s): 10 requests. -->
+    <rect x="490" y="134" width="180" height="100" fill="#2A2212" stroke="#FFB224" stroke-width="2"/>
+
+    <!-- Current fixed window [1 s, 2 s), 0.3 s in: 3 requests. -->
+    <rect x="670" y="204" width="54" height="30" fill="#10312B" stroke="#3DD6B5" stroke-width="2"/>
+    <rect x="544" y="104" width="180" height="140" fill="none" stroke="#ECE8E1" stroke-width="2" stroke-dasharray="7 5"/>
+    <rect x="527" y="145" width="106" height="22" rx="4" fill="#2A2212"/>
+    <text x="580" y="161" font-size="15" fill="#ECE8E1" text-anchor="middle">previous: 10</text>
+    <text x="760" y="226" font-size="15" fill="#ECE8E1">current: 3</text>
+
+    <line x1="490" y1="234" x2="860" y2="234" stroke="#8B919B" stroke-width="2"/>
+    <text x="490" y="256" font-size="14" fill="#8B919B" text-anchor="middle">0 s</text>
+    <text x="670" y="256" font-size="14" fill="#8B919B" text-anchor="middle">1 s</text>
+    <text x="850" y="256" font-size="14" fill="#8B919B" text-anchor="middle">2 s</text>
+    <line x1="724" y1="234" x2="724" y2="270" stroke="#3DD6B5" stroke-width="2"/>
+    <text x="724" y="286" font-size="14" fill="#3DD6B5" text-anchor="middle">now (1.3 s)</text>
+
+    <text x="480" y="318" font-size="15" fill="#ECE8E1">estimate = 10 x 0.7 overlap + 3 = 10</text>
+    <text x="480" y="340" font-size="15" fill="#FF5A4E">10 + 1 new &gt; limit 10: reject.</text>
+  </g>
+</svg>
