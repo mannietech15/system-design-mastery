@@ -15,3 +15,8 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Local planning and AI-tool instructions (kept on the owner's machine, not published)
+AGENTS.md
+PLAN.md
+docs/
