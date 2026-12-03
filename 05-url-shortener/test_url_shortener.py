@@ -66,6 +66,20 @@ class ShortenerTest(unittest.TestCase):
         for code, url in urls.items():
             self.assertEqual(shortener.resolve(code), url)
 
+    def test_random_codes_raise_when_code_space_is_full(self) -> None:
+        shortener = URLShortener(RandomCodes(1, random.Random(1)))
+        for i in range(62):
+            shortener.shorten(f"https://example.com/{i}")
+        with self.assertRaisesRegex(LookupError, "all 62 codes of length 1 are taken"):
+            shortener.shorten("https://example.com/62")
+
+    def test_random_codes_ignore_unrelated_keys_when_checking_capacity(self) -> None:
+        codes = RandomCodes(1, random.Random(1))
+        taken = {f"extra-{i}": f"https://example.com/{i}" for i in range(100)}
+        code = codes.next_code(taken)
+        self.assertEqual(len(code), 1)
+        self.assertNotIn(code, taken)
+
     def test_repeat_lookups_are_served_by_the_cache(self) -> None:
         shortener = URLShortener(SequentialCodes(), cache_capacity=10)
         code = shortener.shorten("https://example.com")

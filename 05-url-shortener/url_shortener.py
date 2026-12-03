@@ -79,6 +79,13 @@ class RandomCodes:
         self.collisions = 0
 
     def next_code(self, taken: dict[str, str]) -> str:
+        capacity = BASE ** self.length
+        if len(taken) >= capacity:
+            taken_in_space = sum(
+                1 for code in taken if len(code) == self.length and all(c in ALPHABET for c in code)
+            )
+            if taken_in_space >= capacity:
+                raise LookupError(f"all {capacity} codes of length {self.length} are taken")
         while True:
             code = "".join(self._rng.choice(ALPHABET) for _ in range(self.length))
             if code not in taken:
