@@ -53,6 +53,34 @@ class LockServiceTest(unittest.TestCase):
         self.locks.acquire("x", "B", 10)
         self.assertIsNone(self.locks.renew(renewed, 10))
 
+    def test_renew_rejects_nonpositive_ttl_without_changing_the_lease(self) -> None:
+        for ttl in (0, -5, -0.5):
+            with self.subTest(ttl=ttl):
+                clock = FakeClock()
+                locks = LockService(clock)
+                lease = locks.acquire("x", "A", 10)
+                with self.assertRaises(ValueError) as error:
+                    locks.renew(lease, ttl)
+                self.assertEqual(str(error.exception), f"ttl must be > 0, got {ttl}")
+                # A rejected renewal must leave the original expiry and owner intact.
+                clock.now = 9.99
+                self.assertEqual(locks.holder("x"), "A")
+                self.assertIsNone(locks.acquire("x", "B", 10))
+                clock.now = 10
+                self.assertIsNone(locks.holder("x"))
+
+    def test_renew_accepts_a_positive_fractional_ttl(self) -> None:
+        lease = self.locks.acquire("x", "A", 10)
+        self.clock.now = 8
+        renewed = self.locks.renew(lease, 0.5)
+        self.assertEqual((renewed.name, renewed.owner, renewed.token),
+                         (lease.name, lease.owner, lease.token))
+        self.assertEqual(renewed.expires_at, 8.5)
+        self.clock.now = 8.49
+        self.assertEqual(self.locks.holder("x"), "A")
+        self.clock.now = 8.5
+        self.assertIsNone(self.locks.holder("x"))
+
     def test_safe_release_cannot_free_someone_elses_lock(self) -> None:
         stale = self.locks.acquire("x", "A", 10)
         self.clock.now = 11

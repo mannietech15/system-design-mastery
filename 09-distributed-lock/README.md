@@ -26,9 +26,9 @@ All in [distributed_lock.py](distributed_lock.py):
 
 - [`_current`](distributed_lock.py#L47-L52): an expired lease counts as not held, checked on every access.
 - [`acquire`](distributed_lock.py#L54-L63): grants a lease with the next token. [Line 45](distributed_lock.py#L45): the counter is never reset or reused, even across expiries and different lock names, so a newer lease always has a bigger token.
-- [`renew`](distributed_lock.py#L65-L72) and [`release`](distributed_lock.py#L74-L80) both check that the lease's token is still the current one.
-- [`release_unchecked`](distributed_lock.py#L82-L89): bug 1, kept on purpose so the demo and a test can show it.
-- [`FencedStorage.write`](distributed_lock.py#L103-L110): the half of the fix that lives in the resource.
+- [`renew`](distributed_lock.py#L65-L74) and [`release`](distributed_lock.py#L76-L82) both check that the lease's token is still the current one. Like `acquire`, `renew` rejects a zero or negative TTL with `ValueError`, leaving the existing lease unchanged.
+- [`release_unchecked`](distributed_lock.py#L84-L90): bug 1, kept on purpose so the demo and a test can show it.
+- [`FencedStorage.write`](distributed_lock.py#L105-L112): the half of the fix that lives in the resource.
 
 ## Run it
 

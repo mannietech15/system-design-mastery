@@ -63,7 +63,9 @@ class LockService:
         return lease
 
     def renew(self, lease: Lease, ttl: float) -> Lease | None:
-        """Extend a lease you still hold. None if it already expired or changed hands."""
+        """Renew with a positive TTL. None if the lease already expired or changed hands."""
+        if ttl <= 0:
+            raise ValueError(f"ttl must be > 0, got {ttl}")
         current = self._current(lease.name)
         if current is None or current.token != lease.token:
             return None
