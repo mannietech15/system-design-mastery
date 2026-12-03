@@ -85,8 +85,11 @@ class Queue:
         return None
 
     def delete(self, receipt: str) -> bool:
-        """Acknowledge a message. False if the receipt is stale (the message was handed out
-        again, or already deleted): that consumer lost its claim and must not remove it."""
+        """Acknowledge a message. False if the receipt is empty or stale (the message was never
+        received, was handed out again, or was already deleted): that consumer has no claim and
+        must not remove it."""
+        if not receipt:
+            return False
         for message in self._messages:
             # Only the LATEST receipt counts. A late consumer may still ack if nobody else has
             # taken the message since; once it's handed out again, the old receipt is dead.

@@ -68,6 +68,14 @@ class QueueTest(unittest.TestCase):
     def test_unknown_receipt_returns_false(self) -> None:
         self.assertFalse(self.queue.delete("r999"))
 
+    def test_empty_receipt_does_not_delete_unreceived_message(self) -> None:
+        self.queue.send("charge #1")
+        self.assertFalse(self.queue.delete(""))
+        self.assertEqual(len(self.queue), 1)
+        received = self.queue.receive()
+        self.assertIsNotNone(received)
+        self.assertEqual(received.body, "charge #1")
+
     def test_poison_message_moves_to_dead_letter_after_max_receives(self) -> None:
         dlq = Queue("dlq", visibility_timeout=10, clock=self.clock)
         queue = Queue("q", 10, max_receives=2, dead_letter=dlq, clock=self.clock)
