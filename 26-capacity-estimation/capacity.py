@@ -132,5 +132,11 @@ def human(value: float, unit: str = "") -> str:
     step = 0
     while abs(value) >= 1000 and step < len(prefixes) - 1:
         value, step = value / 1000, step + 1  # K, M, ... are steps of 1,000
-    number = f"{value:,.0f}" if step == 0 else f"{value:.1f}"
+    while True:
+        number = f"{value:,.0f}" if step == 0 else f"{value:.1f}"
+        # A value below 1,000 can round up to 1,000 in the current unit.
+        should_promote = abs(float(number.replace(",", ""))) >= 1000
+        if not should_promote or step == len(prefixes) - 1:
+            break
+        value, step = value / 1000, step + 1
     return f"{number} {prefixes[step]}{unit}".rstrip()
