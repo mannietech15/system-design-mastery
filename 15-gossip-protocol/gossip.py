@@ -14,7 +14,8 @@ Reading order:
 Terms used below:
     round      - one period in which every live node gossips once.
     fanout     - how many random peers each node contacts per round.
-    version    - each key carries a number; when two views disagree, the higher version wins.
+    version    - each key carries a number; when two views disagree, the higher version wins
+                 (a tie goes to the larger value, so every node picks the same one).
     heartbeat  - a counter each node increments every round. If a peer's heartbeat stops
                  rising for `timeout` rounds, that peer is suspected dead.
 """
@@ -34,7 +35,10 @@ class Node:
 
     def merge(self, other: dict[str, tuple[int, str]], now: int) -> None:
         for key, (version, value) in other.items():
-            if version > self.view.get(key, (-1, ""))[0]:
+            # Higher version wins. Two writers can pick the same version, so a tie needs a rule
+            # too, and every node must apply the same one: comparing (version, value) tuples
+            # makes the larger value win everywhere, whatever order the copies arrived in.
+            if (version, value) > self.view.get(key, (-1, "")):
                 self.view[key] = (version, value)
                 if key.startswith("hb:"):
                     self.last_heard[int(key[3:])] = now  # proof that peer was alive recently

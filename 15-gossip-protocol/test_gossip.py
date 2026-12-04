@@ -16,6 +16,13 @@ class NodeMergeTest(unittest.TestCase):
         node.merge({"k": (3, "newer")}, now=5)
         self.assertEqual(node.view["k"], (3, "newer"))
 
+    def test_a_tie_is_broken_the_same_way_whatever_the_order(self) -> None:
+        for first, second in (((1, "A"), (1, "B")), ((1, "B"), (1, "A"))):
+            node = Node(0, view={"k": first})
+            node.merge({"k": second}, now=5)
+            with self.subTest(first=first):
+                self.assertEqual(node.view["k"], (1, "B"))
+
     def test_a_rising_heartbeat_records_when_the_peer_was_heard(self) -> None:
         node = Node(0)
         node.merge({"hb:4": (7, "")}, now=12)
@@ -44,6 +51,15 @@ class SpreadTest(unittest.TestCase):
         cluster.rounds_until_all_know("k", "v1")
         cluster.set(9, "k", "v2")
         self.assertIsNotNone(cluster.rounds_until_all_know("k", "v2"))
+
+    def test_two_writers_of_one_key_still_converge(self) -> None:
+        # Regression for #54: both writes were version 1 and neither replaced the other, so
+        # which value a node kept depended on who it heard from first, forever.
+        cluster = Cluster(10, random.Random(1), fanout=2, heartbeats=False)
+        cluster.set(0, "leader", "A")
+        cluster.set(5, "leader", "B")
+        self.assertIsNotNone(cluster.rounds_until_all_know("leader", "B"))
+        self.assertEqual(cluster.knows("leader", "A"), 0)
 
     def test_spreads_despite_loss_and_crashes(self) -> None:
         rng = random.Random(3)

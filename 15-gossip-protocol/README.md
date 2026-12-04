@@ -17,7 +17,7 @@ A cluster of 5,000 nodes needs every node to know a few things: which nodes are 
 
 **Rounds and random peers.** In each **round**, every live node picks **fanout** random peers (1 here) and exchanges its view with them. Here that's **push-pull**: both sides send what they know, so news travels in both directions.
 
-**Versioned state.** Each piece of information is a key with a **version** number. When two views disagree, the higher version wins. That makes merging order-independent: it doesn't matter who heard what first, everyone ends up with the newest value.
+**Versioned state.** Each piece of information is a key with a **version** number. When two views disagree, the higher version wins, and a tie goes to the larger value. That makes merging order-independent: it doesn't matter who heard what first, everyone ends up with the newest value.
 
 **Why it's fast.** After round 1, a few nodes know; each of them tells someone in round 2, and so on. The number of informed nodes grows roughly geometrically at first, so the rounds needed grow with the **logarithm** of the cluster size. Going from 1,000 to 10,000 nodes adds about one round, not ten times as many.
 
@@ -27,10 +27,10 @@ A cluster of 5,000 nodes needs every node to know a few things: which nodes are 
 
 All in [gossip.py](gossip.py):
 
-- [`Node.merge`](gossip.py#L35-L40): higher version wins; a rising heartbeat records when that peer was last heard from.
-- [`tick`](gossip.py#L72-L85): every live node bumps its heartbeat, then gossips with random peers. All exchanges in a round use the views **as they were at the start of the round**, so news can't hop several times within one round. An earlier draft of this chapter forgot that and made gossip look faster than it really is.
-- [`_random_peers`](gossip.py#L87-L91): picks peers by index without building a list of everyone else, which would cost size × size per round. That's what made the 10,000-node run go from minutes to seconds.
-- [`suspects`](gossip.py#L105-L109): the timeout rule.
+- [`Node.merge`](gossip.py#L36-L44): higher version wins, and a tie goes to the larger value; a rising heartbeat records when that peer was last heard from.
+- [`tick`](gossip.py#L76-L89): every live node bumps its heartbeat, then gossips with random peers. All exchanges in a round use the views **as they were at the start of the round**, so news can't hop several times within one round. An earlier draft of this chapter forgot that and made gossip look faster than it really is.
+- [`_random_peers`](gossip.py#L91-L95): picks peers by index without building a list of everyone else, which would cost size × size per round. That's what made the 10,000-node run go from minutes to seconds.
+- [`suspects`](gossip.py#L109-L113): the timeout rule.
 
 ## Run it
 
@@ -126,7 +126,7 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
 
 - **The last few nodes are slow.** Early rounds inform many nodes each; the final stragglers are found only when someone happens to pick them. *Pull* helps here, because uninformed nodes ask, so push-pull beats pure push at the end.
 - **Message size grows with state.** Sending your whole view every round is fine for small state. Real systems send compact digests ("here are my versions") first and only the entries the other side is missing.
-- **One writer per key.** "Higher version wins" works because each key has one writer (a node's own heartbeat or status). If two nodes write the same key with the same version, views can disagree forever. Use per-node keys, or break ties by node ID.
+- **One writer per key.** "Higher version wins" assumes each key has one writer (a node's own heartbeat or status). If two nodes write the same key with the same version, the tie rule keeps every node in agreement, but only by throwing one of the writes away, silently. Without a tie rule, views could disagree forever. For data you can't lose, use per-node keys.
 - **Suspicion should be cautious.** A simple timeout confuses "slow" with "dead". Under message loss or a long GC pause, healthy nodes get suspected. Real protocols add indirect checks and a suspicion phase before declaring a node dead.
 - **Anyone in the gossip can lie.** A compromised node can spread false state everywhere. Authenticate cluster members.
 
