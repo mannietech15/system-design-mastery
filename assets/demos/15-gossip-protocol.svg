@@ -23,11 +23,11 @@
 <text class="l a14" x="24" y="328" fill="#ECE8E1">      With 20% message loss, how many (observer, healthy peer) pairs were ever</text>
 <text class="l a15" x="24" y="346" fill="#ECE8E1">      wrongly suspected? 2,450 pairs are possible.</text>
 <text class="l a16" x="24" y="364" fill="#ECE8E1">        timeout  first to notice  all noticed  wrong pairs</text>
-<text class="l a17" x="24" y="382" fill="#ECE8E1">              2        +1 rounds    +8 rounds        2,429</text>
-<text class="l a18" x="24" y="400" fill="#ECE8E1">              6        +7 rounds   +13 rounds           58</text>
+<text class="l a17" x="24" y="382" fill="#ECE8E1">              2        +1 rounds    +8 rounds        2,447</text>
+<text class="l a18" x="24" y="400" fill="#ECE8E1">              6        +7 rounds   +13 rounds           72</text>
 <text class="l a19" x="24" y="418" fill="#ECE8E1"></text>
 <text class="l a20" x="24" y="436" fill="#FFB224">RESULT: 10,000 nodes learned an update in 11 rounds, each node sending 2 messages</text>
 <text class="l a21" x="24" y="454" fill="#FFB224">        a round, and the rumour still spread with 30% loss and 20% of nodes dead.</text>
 <text class="l a22" x="24" y="472" fill="#FFB224">        A short timeout noticed the crash sooner (+1 vs +7 rounds) but wrongly</text>
-<text class="l a23" x="24" y="490" fill="#FFB224">        suspected 2,429 healthy pairs, against 58 with the longer one.</text>
+<text class="l a23" x="24" y="490" fill="#FFB224">        suspected 2,447 healthy pairs, against 72 with the longer one.</text>
 </svg>

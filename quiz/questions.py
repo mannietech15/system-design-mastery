@@ -240,7 +240,7 @@ QUESTIONS: list[Q] = [
     ("15", "What's the cost of a very short failure-detection timeout?",
      ("Slower detection", "Many healthy nodes wrongly suspected", "More memory",
       "Nothing"), 1,
-     "In the demo, a 2-round timeout wrongly suspected 2,429 healthy pairs."),
+     "In the demo, a 2-round timeout wrongly suspected 2,447 healthy pairs."),
     ("15", "Why does SWIM add a \"suspected\" state before \"dead\"?",
      ("For logging", "To trade slower detection for fewer false failure detections",
       "To save bandwidth", "Because of encryption"), 1,

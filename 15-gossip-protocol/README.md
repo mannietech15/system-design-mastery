@@ -28,9 +28,9 @@ A cluster of 5,000 nodes needs every node to know a few things: which nodes are 
 All in [gossip.py](gossip.py):
 
 - [`Node.merge`](gossip.py#L36-L44): higher version wins, and a tie goes to the larger value; a rising heartbeat records when that peer was last heard from.
-- [`tick`](gossip.py#L76-L89): every live node bumps its heartbeat, then gossips with random peers. All exchanges in a round use the views **as they were at the start of the round**, so news can't hop several times within one round. An earlier draft of this chapter forgot that and made gossip look faster than it really is.
-- [`_random_peers`](gossip.py#L91-L95): picks peers by index without building a list of everyone else, which would cost size × size per round. That's what made the 10,000-node run go from minutes to seconds.
-- [`suspects`](gossip.py#L109-L113): the timeout rule.
+- [`tick`](gossip.py#L81-L94): every live node bumps its heartbeat, then gossips with random peers. All exchanges in a round use the views **as they were at the start of the round**, so news can't hop several times within one round. An earlier draft of this chapter forgot that and made gossip look faster than it really is.
+- [`_random_peers`](gossip.py#L96-L100): picks peers by index without building a list of everyone else, which would cost size × size per round. That's what made the 10,000-node run go from minutes to seconds.
+- [`suspects`](gossip.py#L114-L118): the timeout rule.
 
 ## Run it
 
@@ -64,13 +64,13 @@ SIMULATION: nodes in one process, messages are dict copies, time is in rounds
       With 20% message loss, how many (observer, healthy peer) pairs were ever
       wrongly suspected? 2,450 pairs are possible.
         timeout  first to notice  all noticed  wrong pairs
-              2        +1 rounds    +8 rounds        2,429
-              6        +7 rounds   +13 rounds           58
+              2        +1 rounds    +8 rounds        2,447
+              6        +7 rounds   +13 rounds           72
 
 RESULT: 10,000 nodes learned an update in 11 rounds, each node sending 2 messages
         a round, and the rumour still spread with 30% loss and 20% of nodes dead.
         A short timeout noticed the crash sooner (+1 vs +7 rounds) but wrongly
-        suspected 2,429 healthy pairs, against 58 with the longer one.
+        suspected 2,447 healthy pairs, against 72 with the longer one.
 ```
 <!-- demo-output:end -->
 
@@ -78,7 +78,7 @@ What to notice:
 
 - **Logarithmic growth.** Going from 10 to 10,000 nodes (1,000x) took the rounds from 3 to 11, close to log₂ of the cluster size, while each node sent 2 messages per round regardless of size.
 - **Robustness.** With 30% of messages lost *and* 200 of the 1,000 nodes dead, the update still reached every live node in 14 rounds instead of 10. There was no retry logic and no failover code: randomness routes around failure by itself.
-- **The detection trade-off.** A 2-round timeout noticed the crash one round later, but under 20% message loss it wrongly suspected healthy peers in almost every possible pair (2,429 of 2,450). A 6-round timeout took 7 rounds to notice but raised 58 false suspicions. The diagram above shows the slow tail too: 12 of 16 after round 2, then 15, then 16.
+- **The detection trade-off.** A 2-round timeout noticed the crash one round later, but under 20% message loss it wrongly suspected healthy peers in almost every possible pair (2,447 of 2,450). A 6-round timeout took 7 rounds to notice but raised 72 false suspicions. The diagram above shows the slow tail too: 12 of 16 after round 2, then 15, then 16.
 
 ## Predict, then run
 
@@ -92,7 +92,7 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
    10,000                       8         13.3               32.0
    RESULT: 10,000 nodes learned an update in 8 rounds, each node sending 4 messages
    ```
-   Neither. 10,000 nodes now take 8 rounds instead of 11, not 5 or 6, and each node sends 32 messages in all instead of 22, not 44. Doubling the per-round cost bought about a quarter fewer rounds: spreading is already logarithmic, so extra fanout mostly sends rumours to nodes that already know. It did help detection: with 2 heartbeat partners a round, the 6-round timeout made 0 false accusations instead of 58.
+   Neither. 10,000 nodes now take 8 rounds instead of 11, not 5 or 6, and each node sends 32 messages in all instead of 22, not 44. Doubling the per-round cost bought about a quarter fewer rounds: spreading is already logarithmic, so extra fanout mostly sends rumours to nodes that already know. It did help detection: with 2 heartbeat partners a round, the 6-round timeout made 0 false accusations instead of 72.
    </details>
 
 2. **`LOSS, CRASHED = 0.7, 0.2`**: 70% of messages lost. Does the rumour still reach every live node?

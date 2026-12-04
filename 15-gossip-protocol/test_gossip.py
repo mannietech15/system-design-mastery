@@ -90,6 +90,15 @@ class FailureDetectionTest(unittest.TestCase):
             cluster.tick()
         self.assertTrue(all(3 in cluster.suspects(n.id) for n in cluster.nodes if n.alive))
 
+    def test_a_node_dead_before_its_first_heartbeat_is_still_suspected(self) -> None:
+        # Regression for #55: nobody had heard from node 3, so nobody tracked it, so nobody
+        # could ever suspect it, however long it stayed silent.
+        cluster = Cluster(6, random.Random(1), fanout=2, timeout=3)
+        cluster.nodes[3].alive = False
+        for _ in range(30):
+            cluster.tick()
+        self.assertTrue(all(cluster.suspects(n.id) == {3} for n in cluster.nodes if n.alive))
+
     def test_without_loss_healthy_nodes_are_not_suspected(self) -> None:
         cluster = Cluster(20, random.Random(7), timeout=8)
         for _ in range(30):

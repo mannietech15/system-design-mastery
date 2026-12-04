@@ -50,6 +50,11 @@ class Cluster:
         if size < 2 or not 1 <= fanout < size or not 0 <= loss < 1 or timeout < 1:
             raise ValueError("need size >= 2, 1 <= fanout < size, 0 <= loss < 1, timeout >= 1")
         self.nodes = [Node(i) for i in range(size)]
+        for node in self.nodes:
+            # Every node knows the membership, so it starts as if it heard from every peer at
+            # round 0. Otherwise a peer that died before its first heartbeat reached anyone
+            # would have no entry here and could never be suspected.
+            node.last_heard = {peer.id: 0 for peer in self.nodes if peer is not node}
         self.fanout = fanout
         self.loss = loss
         self.timeout = timeout
