@@ -40,9 +40,13 @@ def normalized_key(url: str) -> str:
     keep_blank_values: `?download` is a real parameter. Dropping it would give that URL the
     same key as the plain one, and the edge would serve one response for both."""
     parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    port = parts.port
+    default_port = (parts.scheme == "http" and port == 80) or (parts.scheme == "https" and port == 443)
+    netloc = host if port is None or default_port else f"{host}:{port}"
     query = sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
                    if k not in TRACKING_PARAMS)
-    return f"{parts.scheme}://{parts.netloc}{parts.path}?{urlencode(query)}"
+    return f"{parts.scheme}://{netloc}{parts.path}?{urlencode(query)}"
 
 
 class Origin:

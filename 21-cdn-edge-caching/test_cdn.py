@@ -29,6 +29,17 @@ class CacheKeyTest(unittest.TestCase):
         self.assertNotEqual(normalized_key("https://s.example/file?download"),
                             normalized_key("https://s.example/file"))
 
+    def test_host_case_and_default_port_do_not_split_the_key(self) -> None:
+        self.assertEqual(normalized_key("https://Shop.Example/a"),
+                         normalized_key("https://shop.example/a"))
+        self.assertEqual(normalized_key("https://shop.example:443/a"),
+                         normalized_key("https://shop.example/a"))
+        self.assertEqual(normalized_key("http://shop.example:80/a"),
+                         normalized_key("http://shop.example/a"))
+        # A non-default port still matters.
+        self.assertNotEqual(normalized_key("https://shop.example:8443/a"),
+                            normalized_key("https://shop.example/a"))
+
     def test_raw_key_keeps_every_spelling(self) -> None:
         self.assertNotEqual(raw_key("https://s.example/p?a=1&b=2"),
                             raw_key("https://s.example/p?b=2&a=1"))
