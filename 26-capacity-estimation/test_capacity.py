@@ -120,6 +120,11 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual(human(6e9), "6.0 B")
         self.assertEqual(human(999), "999")
 
+    def test_human_rounds_up_to_next_unit(self) -> None:
+        self.assertEqual(human(999_999), "1.0 M")
+        self.assertEqual(human(999.6), "1.0 K")
+        self.assertEqual(human(999_999, "B"), "1.0 MB")
+
 
 if __name__ == "__main__":
     unittest.main()

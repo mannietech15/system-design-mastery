@@ -132,5 +132,11 @@ def human(value: float, unit: str = "") -> str:
     step = 0
     while abs(value) >= 1000 and step < len(prefixes) - 1:
         value, step = value / 1000, step + 1  # K, M, ... are steps of 1,000
+    # If rounding at this step would reach 1000, move up a unit (999_999 -> 1.0 M, not 1000.0 K).
+    while step < len(prefixes) - 1:
+        shown = round(value, 0) if step == 0 else round(value, 1)
+        if shown < 1000:
+            break
+        value, step = value / 1000, step + 1
     number = f"{value:,.0f}" if step == 0 else f"{value:.1f}"
     return f"{number} {prefixes[step]}{unit}".rstrip()
