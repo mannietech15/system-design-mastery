@@ -28,6 +28,13 @@ class EncodeTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 encode(*args)
 
+    def test_bounds_rejects_empty_and_names_bad_character(self) -> None:
+        with self.assertRaises(ValueError):
+            bounds("")
+        with self.assertRaises(ValueError) as ctx:
+            bounds("u1a")
+        self.assertIn("'a'", str(ctx.exception))
+
 
 class NeighboursTest(unittest.TestCase):
     def test_eight_distinct_neighbours_of_the_same_length(self) -> None:
