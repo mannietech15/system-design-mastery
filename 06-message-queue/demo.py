@@ -54,7 +54,10 @@ def main() -> None:
     late = billing.delete(taken[1].receipt)
     print(f"      t=40: worker A comes back and acks with its old receipt {taken[1].receipt}: "
           f"{'accepted' if late else 'rejected'}")
-    print("            (B owns that message now; A must not delete it out from under B)")
+    if late:
+        print("            (nobody took it in between, so A's receipt is still the latest)")
+    else:
+        print("            (B owns that message now; A must not delete it out from under B)")
     seen = set(charges)  # what an idempotent consumer would have recorded
     duplicates, charged_with_check = 0, 0
     for message in redelivered:

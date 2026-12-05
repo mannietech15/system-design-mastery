@@ -28,12 +28,12 @@ Nothing here is re-implemented. Each part is imported, unchanged, from the chapt
 
 ## The code
 
-All in [url_service.py](url_service.py), 133 lines:
+All in [url_service.py](url_service.py), 137 lines:
 
 - [Lines 28 to 34](url_service.py#L28-L34) put the four chapter folders on the import path and import them. If one chapter fixes a bug, this design gets the fix too.
 - [`CacheCluster`](url_service.py#L45-L82): one LRU cache per server, and a `routing` setting (`"ring"` or `"modulo"`) so the demo can compare the two routers on identical traffic.
-- [`_admit`](url_service.py#L98-L106): the rate limit check, which runs before any other work, so a refused request costs a dictionary lookup and never a database read.
-- [`redirect`](url_service.py#L117-L130): rate limit, then the code's cache server, then the database only on a miss. An unknown code is never cached, so every guess at one costs a database read. That's the reason the rate limiter matters.
+- [`_admit`](url_service.py#L102-L110): the rate limit check, which runs before any other work, so a refused request costs a dictionary lookup and never a database read.
+- [`redirect`](url_service.py#L121-L134): rate limit, then the code's cache server, then the database only on a miss. An unknown code is never cached, so every guess at one costs a database read. That's the reason the rate limiter matters.
 
 ## Run it
 
@@ -81,13 +81,41 @@ What to notice:
 - **Part 3 is why the router matters.** Both clusters gained the same extra cache server. With the hash ring, 21% of codes moved (all of them to the new server), and database reads rose 51% while it filled. With `hash % N`, 80% of codes moved, so most of the cache was suddenly in the wrong place, and database reads rose 179%. On a real system, that spike lands on the database exactly when you were adding capacity.
 - **Part 4: the limiter protects the database from guessing.** Random 7-character codes meant 10,000 guesses found 0 links. But each wrong guess is a cache miss, and a database read. The rate limiter let through 69: the burst of 20, then 5 a second for the rest of the 10 seconds. Without it, all 10,000 would have reached the database.
 
-## Try it yourself
+## Predict, then run
 
-Change one constant at the top of [demo.py](demo.py), predict the new output, then run it:
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
 
-- `CAPACITY_EACH = 250`: how much of the 85% survives a cache a quarter of the size?
-- `SERVERS = 2`: a third server now joins in part 3. What share of codes should the hash ring move, and does `hash % N` still move more?
-- `BURST, RATE = 100, 50.0`: how many database reads does the scraper cause now?
+1. **`SERVERS, CAPACITY_EACH = 4, 250`**: a cache a quarter of the size. How much of the 85% survives?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SERVERS, CAPACITY_EACH = 4, 1_000 => SERVERS, CAPACITY_EACH = 4, 250 -->
+   ```text
+   reached the database: 32,410 (32.4%); rate limited: 0
+   RESULT: the cache cluster kept 68% of redirects away from the database.
+   ```
+   Most of it: 68% instead of 85%, with a quarter of the memory. Clicks are skewed, so the most popular 1,000 links still get most of the traffic. That's the same curve as [chapter 02](../../02-lru-cache/): cache size buys hit rate fast at first, then slowly.
+   </details>
+
+2. **`SERVERS, CAPACITY_EACH = 2, 1_000`**: start with 2 cache servers, so a 3rd one joins in part 3. What share of codes should the hash ring move, and does `hash % N` still move more?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SERVERS, CAPACITY_EACH = 4, 1_000 => SERVERS, CAPACITY_EACH = 2, 1_000 -->
+   ```text
+   hash ring                 34%        450       603
+   hash % N                  68%        446       768
+   ```
+   The ring moved 34%, close to the ideal 1/3: the new server takes its fair share and nothing else moves. `hash % N` moved 68%, close to 2/3, so it still moves about twice as much. Its damage is smallest when there are few servers and grows with every server you add: from 4 to 5 it moved 80%.
+   </details>
+
+3. **`BURST, RATE = 100, 50.0`**: a rate limiter ten times looser. How many database reads does the scraper cause now?
+   <details><summary>Answer</summary>
+
+   <!-- predict: BURST, RATE = 20, 5.0 => BURST, RATE = 100, 50.0 -->
+   ```text
+   allowed: 599; refused with 429: 9,401; links found: 0; database reads caused: 599
+   ```
+   599, close to the most the limiter can allow in 10 seconds: a burst of 100 plus 50 a second for 10 seconds, 600. Still 0 links found, because random 7-character codes make guessing hopeless either way. The limiter isn't what keeps links secret; it's what keeps a scraper from turning into database load.
+   </details>
 
 ## What this design leaves out
 

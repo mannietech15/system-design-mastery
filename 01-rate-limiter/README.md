@@ -85,6 +85,31 @@ RESULT: the burst of 30 was cut to 10 (bucket) and 10 (window).
 
 Look at the `0.5-1.0` row. Both algorithms let 10 requests through the burst at `t=0`. Right after it, the token bucket has already refilled and allows 9 more, but the sliding window allows 0, because those 10 burst requests are still "inside the last second." Neither is wrong; they're different policies. That difference is what the trade-offs below are about.
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`LIMIT_PER_SECOND = 30`**: the burst is now exactly the limit. Does either limiter reject anything?
+   <details><summary>Answer</summary>
+
+   <!-- predict: LIMIT_PER_SECOND = 10 => LIMIT_PER_SECOND = 30 -->
+   ```text
+   0.5-1.0         11              11                 0
+   total          100             100                89
+   ```
+   The token bucket rejects nothing. The sliding window rejects all 11 requests between 0.5 and 1.0 s, because 30 + 11 = 41 requests fall inside one rolling second. So which one enforced "30 per second"? The window did. A token bucket limits the *average* rate: a full bucket plus a second of refill let 41 through in under a second. That's a feature if you want to forgive bursts, and a surprise if your contract says "never more than 30 in any second".
+   </details>
+
+2. **`LIMIT_PER_SECOND = 5`**: halve the limit. Does the token bucket's total halve too, from 58?
+   <details><summary>Answer</summary>
+
+   <!-- predict: LIMIT_PER_SECOND = 10 => LIMIT_PER_SECOND = 5 -->
+   ```text
+   total          100              29                21
+   ```
+   Exactly: 29. While the client sends more than the limit, a token bucket's total is set by the limit alone: 5 for the starting burst plus 5 a second after that, minus the moments the client sent nothing. The traffic didn't change, so the bucket's ceiling (30 over 5 seconds) is what you see.
+   </details>
+
 ## Trade-offs
 
 | | Token bucket | Sliding window counter | Fixed window | Sliding window log |

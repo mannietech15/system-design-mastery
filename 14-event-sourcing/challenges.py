@@ -49,7 +49,9 @@ class Challenge1Projection(unittest.TestCase):
 
 class Challenge2Upcasting(unittest.TestCase):
     def test_legacy_debit_events_count_as_withdrawals(self) -> None:
-        store = es.EventStore()
+        # Written years ago by the old code, whose store accepted "Debit". New code never
+        # writes it, so it stays out of ACCOUNT_KINDS: only apply has to understand it.
+        store = es.EventStore(kinds=es.ACCOUNT_KINDS + ("Debit",))
         opened(store, "old", 100)
         store.append("old", "Debit", 30, expected_version=None)
         self.assertEqual(es.Account.load(store, "old").balance, 70)

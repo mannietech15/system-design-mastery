@@ -8,7 +8,7 @@ the data. Same commands, same order, same result everywhere.
 
 Reading order:
     1. Entry, RaftCluster    - each node's log; extends chapter 10's Cluster by importing it.
-    2. _request_votes        - chapter 10's vote, plus Raft's rule: only vote for a candidate
+    2. _grants_vote          - chapter 10's vote, plus Raft's rule: only vote for a candidate
                                whose log is at least as up to date as yours.
     3. _send_heartbeats      - heartbeats now carry log entries (AppendEntries).
     4. _advance_commit       - an entry is committed once a majority stores it.
@@ -75,27 +75,19 @@ class RaftCluster(Cluster):
             return (log[-1].term if log else 0, len(log))
         return last(self.logs[candidate.id]) >= last(self.logs[voter.id])
 
-    def _request_votes(self, candidate: Node) -> None:
-        votes = 1
-        for other in self.nodes:
-            if other is candidate or not self._reachable(candidate, other):
-                continue
-            self._see_term(other, candidate.term)
-            # Chapter 10's one-vote-per-term rule, plus: never elect someone missing entries
-            # you have. Committed entries are on a majority, so every winner must have them.
-            log_ok = not self.check_log_on_vote or self._up_to_date(candidate, other)
-            if other.term == candidate.term and other.voted_for in (None, candidate.id) \
-                    and log_ok:
-                other.voted_for = candidate.id
-                self._reset_timer(other)
-                votes += 1
-        if candidate.role is Role.CANDIDATE and votes > len(self.nodes) // 2:
-            candidate.role = Role.LEADER
-            size = len(self.logs[candidate.id])
-            self._leading[candidate.id] = LeaderState({n.id: size + 1 for n in self.nodes},
-                                                      {n.id: 0 for n in self.nodes})
-            self._leading[candidate.id].match_index[candidate.id] = size
-            self._send_heartbeats(candidate)
+    def _grants_vote(self, voter: Node, candidate: Node) -> bool:
+        # Chapter 10's one-vote-per-term rule, plus: never elect someone missing entries you
+        # have. Committed entries are on a majority, so every winner must have them.
+        log_ok = not self.check_log_on_vote or self._up_to_date(candidate, voter)
+        return super()._grants_vote(voter, candidate) and log_ok
+
+    def _become_leader(self, node: Node) -> None:
+        # Start optimistic (every follower is assumed up to date) and back off on mismatch.
+        size = len(self.logs[node.id])
+        self._leading[node.id] = LeaderState({n.id: size + 1 for n in self.nodes},
+                                             {n.id: 0 for n in self.nodes})
+        self._leading[node.id].match_index[node.id] = size
+        super()._become_leader(node)  # chapter 10: become leader and announce it
 
     # ---- replication ----
 

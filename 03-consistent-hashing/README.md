@@ -48,7 +48,7 @@ The same output as text:
 
 <!-- demo-output:start -->
 ```text
-SIMULATION: 10,000 keys spread over 4 cache servers, then a 5th is added
+SIMULATION: 10,000 keys spread over 4 cache servers, then one more is added
 
 [1/3] Why not Python's built-in hash()? Same key, two processes:
       PYTHONHASHSEED=1: hash('user:42') % 4 = 1
@@ -56,7 +56,7 @@ SIMULATION: 10,000 keys spread over 4 cache servers, then a 5th is added
       Each process salts str hashes differently, so two app servers would disagree
       about where a key lives. This chapter uses MD5 instead: same answer everywhere.
 
-[2/3] Add a 5th server. How many keys now live somewhere else?
+[2/3] Add server number 5. How many keys now live somewhere else?
       method                    keys moved    share
       hash(key) % N                  7,960    79.6%
       hash ring, 100 vnodes          1,656    16.6%
@@ -80,6 +80,32 @@ Three things to notice:
 - **Part 2:** the ring moved every one of its keys *to the new server*, and none between old servers. That's the guarantee, and a test checks it on every run.
 - **Part 2:** the ring moved 16.6%, not the ideal 20%. The new server simply drew a slightly small share of the ring. Its count is the "fewest" value in the 100-vnode row of part 3.
 - **Part 3:** with 1 point per server, one server got 7 keys out of 10,000 and another got 6,369. Real clusters that skip virtual nodes see this kind of imbalance.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **Nine servers instead of four** (add `"cache-f", "cache-g", "cache-h", "cache-i", "cache-j"` to `SERVERS`): server number 10 joins. What share of keys moves with `hash % N`, and with the ring?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SERVERS = ["cache-a", "cache-b", "cache-c", "cache-d"] => SERVERS = ["cache-a", "cache-b", "cache-c", "cache-d", "cache-f", "cache-g", "cache-h", "cache-i", "cache-j"] -->
+   ```text
+   hash(key) % N                  9,000    90.0%
+   hash ring, 100 vnodes            916     9.2%
+   ```
+   `hash % N` gets *worse* as the cluster grows: going from N to N + 1 servers moves N/(N + 1) of all keys, so 90% here, and 99% at 100 servers. The ring moves about 1/(N + 1), the share the new server should own, so it gets *better*. The bigger your cluster, the more consistent hashing matters.
+   </details>
+
+2. **`SERVERS = ["cache-a"]`**: a second server joins a cluster of one. Which method moves fewer keys?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SERVERS = ["cache-a", "cache-b", "cache-c", "cache-d"] => SERVERS = ["cache-a"] -->
+   ```text
+   hash(key) % N                  4,974    49.7%
+   hash ring, 100 vnodes          5,062    50.6%
+   ```
+   Neither: both move about half, and that's the minimum. The new server must own half of the keys, so half of them have to move. `hash % N` is only wasteful when keys move between *old* servers, and with one old server there's nowhere else for them to go. That's a useful interview point: consistent hashing pays off as N grows, not at N = 2.
+   </details>
 
 ## Trade-offs
 

@@ -20,6 +20,7 @@ TOPOLOGY = {
 WORK_MS = {"frontend": 6, "auth": 12, "cart": 8, "inventory-db": 18, "recommendations": 90,
            "pricing": 35, "payment": 55}
 PAYMENT_FAILURE_RATE, REQUESTS, SLOW_MS = 0.01, 4_000, 260
+HEAD_RATE, TAIL_EXTRA = 0.10, 0.05  # head: share sampled; tail: share of normal traces kept
 
 
 def handle(tracer: Tracer, timing: random.Random, service: str, headers: dict[str, str],
@@ -91,7 +92,7 @@ def main() -> None:
 
     print(f"[4/4] {REQUESTS:,} requests. Which traces does each sampling strategy keep?")
     timing = random.Random(7)
-    head, everything = Tracer(random.Random(2), 0.10), Tracer(random.Random(3), 1.0)
+    head, everything = Tracer(random.Random(2), HEAD_RATE), Tracer(random.Random(3), 1.0)
     errors = slow = 0
     for _ in range(REQUESTS):
         state = timing.getstate()  # replay the same request through both tracers
@@ -99,13 +100,13 @@ def main() -> None:
         timing.setstate(state)
         handle(everything, timing, "frontend", {}, 0.0, {}, set())
         errors, slow = errors + error, slow + (end >= SLOW_MS)
-    tail = TailSampler(SLOW_MS, 0.05, random.Random(4))
+    tail = TailSampler(SLOW_MS, TAIL_EXTRA, random.Random(4))
     kept_head = list(traces(head.spans).values())
     kept_tail = [t for t in traces(everything.spans).values() if tail.keep(t)]
     print(f"      {errors} requests failed and {slow} took {SLOW_MS} ms or more.")
     print(f"      {'strategy':<34}{'traces kept':>12}{'errors kept':>13}{'slow kept':>11}")
-    for label, kept in (("head: sample 10% at the start", kept_head),
-                        ("tail: errors + slow + 5% of rest", kept_tail)):
+    for label, kept in ((f"head: sample {HEAD_RATE:.0%} at the start", kept_head),
+                        (f"tail: errors + slow + {TAIL_EXTRA:.0%} of rest", kept_tail)):
         kept_errors = sum(any(s.error for s in t) for t in kept)
         kept_slow = sum(max(s.end for s in t) >= SLOW_MS for t in kept)
         print(f"      {label:<34}{len(kept):>12,}{kept_errors:>9} / {errors}"

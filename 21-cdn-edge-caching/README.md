@@ -24,10 +24,10 @@ A **CDN** (content delivery network) runs caches, called **edges**, in many citi
 
 All in [cdn.py](cdn.py):
 
-- [`normalized_key`](cdn.py#L37-L41): strip tracking parameters, sort the rest, rebuild. `raw_key` is the naive version, kept so the demo can compare them.
-- [`Origin.fetch`](cdn.py#L54-L61): a matching `If-None-Match` gets a 304 and costs no body bytes ([line 59](cdn.py#L59)).
-- [`Edge.get`](cdn.py#L80-L98): the four outcomes in order: fresh HIT, STALE within the stale-while-revalidate window ([line 88](cdn.py#L88)), REVALIDATED (a 304) or MISS.
-- [`_refresh`](cdn.py#L100-L104): the conditional request ([line 102](cdn.py#L102)). Turn off `use_etags` and every refresh downloads the whole page again.
+- [`normalized_key`](cdn.py#L37-L47): strip tracking parameters, sort the rest by name (a repeated parameter keeps its values in the order sent, since `?sort=price&sort=date` may be a different page), rebuild. `raw_key` is the naive version, kept so the demo can compare them.
+- [`Origin.fetch`](cdn.py#L60-L67): a matching `If-None-Match` gets a 304 and costs no body bytes ([line 65](cdn.py#L65)).
+- [`Edge.get`](cdn.py#L86-L104): the four outcomes in order: fresh HIT, STALE within the stale-while-revalidate window ([line 94](cdn.py#L94)), REVALIDATED (a 304) or MISS.
+- [`_refresh`](cdn.py#L106-L110): the conditional request ([line 108](cdn.py#L108)). Turn off `use_etags` and every refresh downloads the whole page again.
 
 ## Run it
 
@@ -75,6 +75,30 @@ What to notice:
 - **ETags cut origin bandwidth from 528 MB to 161 MB.** Most expired pages hadn't actually changed, so a 304 with no body was enough.
 - **stale-while-revalidate roughly halved the requests that waited on the origin.** The ones still waiting were a page's very first request at an edge (1,994 of them) or pages so cold that nobody asked for them for over 90 seconds.
 - **The cache key mattered more than anything else.** The same pages, requested through links with tracking parameters in any order, had a 34% hit rate with the raw URL as the key and 79% once the key was normalized.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`MAX_AGE, SWR = 300, 30`**: cache pages for 5 minutes instead of 1. What happens to origin load and latency? What's the catch?
+   <details><summary>Answer</summary>
+
+   <!-- predict: MAX_AGE, SWR = 60, 30 => MAX_AGE, SWR = 300, 30 -->
+   ```text
+   with CDN                   3,770         31 ms
+   ```
+   Origin requests fall from 10,565 to 3,770 and average latency from 52 to 31 ms. The catch isn't in the table: a page that changed a second after an edge cached it can now be served for up to 300 s. max-age is a promise that the content may be that old, so pick it per kind of content: long for images with versioned URLs, short for prices.
+   </details>
+
+2. **`EDGES = 50`**: the same users and traffic, spread over 50 edge locations instead of 5.
+   <details><summary>Answer</summary>
+
+   <!-- predict: EDGES, PAGES, REQUESTS, MINUTES = 5, => EDGES, PAGES, REQUESTS, MINUTES = 50, -->
+   ```text
+   with CDN                  27,188        102 ms
+   ```
+   Worse: 27,188 origin requests instead of 10,565. Each edge caches on its own, so each one has to miss once for every page, and each sees a tenth of the traffic, so its copies expire before the next request comes. More edges put the cache closer to users but split its hits. That is the problem tiered caches solve: regional caches between the edges and the origin, which this chapter leaves out.
+   </details>
 
 ## Trade-offs
 

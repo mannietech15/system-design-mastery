@@ -68,19 +68,43 @@ SIMULATION: an LRU cache in front of a pretend database
 
 [2/2] 10,000 requests over 1,000 keys, popular keys asked for far more often
       cache size   % of keys  hit rate  database reads
-      10                  1%     20.8%           7,919
-      50                  5%     46.2%           5,385
-      100                10%     57.4%           4,264
-      200                20%     69.1%           3,090
+      10                1.0%     20.8%           7,919
+      50                5.0%     46.2%           5,385
+      100              10.0%     57.4%           4,264
+      200              20.0%     69.1%           3,090
 
-RESULT: caching just 1% of the keys answered 21% of requests from memory;
-        20% of the keys answered 69%. Skewed traffic is why small caches work.
+RESULT: caching just 1.0% of the keys answered 21% of requests from memory;
+        20.0% of the keys answered 69%. Skewed traffic is why small caches work.
 ```
 <!-- demo-output:end -->
 
 In part 1, look at the read of `F`. The cache is full, and `A` was the first key in, yet `B` is evicted. Reading `A` one step earlier moved it to the front. That one difference separates LRU from FIFO (first in, first out).
 
 Part 2 is why caches are everywhere. Real traffic is **skewed**: a few keys are requested far more often than the rest. The demo models this with a **Zipf distribution**, where key number *n* is requested with weight 1/*n*. Under that skew, a cache holding 1% of the keys answers about a fifth of all requests, and 20% of the keys answers about two thirds.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`TRACE = "A B C D E F A B C D E F".split()`**: six keys read in a loop, through a cache of 5. How many hits?
+   <details><summary>Answer</summary>
+
+   <!-- predict: TRACE = "A B C D E A F B G C A H".split() => TRACE = "A B C D E F A B C D E F".split() -->
+   ```text
+   hits 0, misses 12, hit rate 0%
+   ```
+   Zero. Each key is evicted just before it's needed again, because LRU always throws out the oldest key and in a loop the oldest key is always the next one. This is LRU's worst case, and real workloads hit it: one full table scan or a nightly batch job reading every key once can flush a cache of everything popular. It's why databases protect their buffer pools against scans, and why some caches use smarter policies.
+   </details>
+
+2. **`KEYS = 10_000`**: ten times more keys, same cache sizes. Does the 200-entry cache's hit rate fall ten times, from 69%?
+   <details><summary>Answer</summary>
+
+   <!-- predict: KEYS = 1000 => KEYS = 10_000 -->
+   ```text
+   200               2.0%     46.7%           5,331
+   ```
+   No: it only falls to 47%. With popularity this skewed, the top 200 keys still get almost half of all requests, however many unpopular keys exist behind them. Hit rate depends on how traffic is spread, not on the size of the key space. That's why a cache holding 2% of your data can still absorb half the load.
+   </details>
 
 ## Trade-offs
 

@@ -78,6 +78,32 @@ What each part shows:
 2. **The slow server.** Round robin sends c a third of the traffic no matter what, so requests pile up there: 10 in flight at once. Least connections sends it 7% and roughly halves the average request time. Neither strategy measured speed; least connections just noticed c wasn't finishing.
 3. **The detection window.** c died at tick 4. The checks at ticks 4 and 6 both failed, so it was marked down at 6, and the 2 requests sent in between failed. When c recovered at tick 12, it took two passing checks (ticks 12 and 14) before it got traffic again. Faster checks shrink the window but cost more probes, and a lower threshold reacts to blips.
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`SERVICE_TICKS = {"a": 2, "b": 2, "c": 2}`**: nobody is slow now. How much does least connections beat round robin by?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SERVICE_TICKS = {"a": 2, "b": 2, "c": 10} => SERVICE_TICKS = {"a": 2, "b": 2, "c": 2} -->
+   ```text
+   round robin                33%                    2    2.00 t
+   least connections          33%                    2    2.00 t
+   ```
+   Not at all: identical results. With identical servers and identical requests, "fewest in flight" and "take turns" make the same choices. Least connections only earns its extra bookkeeping when backends differ, in speed, in hardware or in how expensive their current requests are. In production they almost always do.
+   </details>
+
+2. **`SERVICE_TICKS = {"a": 2, "b": 2, "c": 30}`**: c becomes 15 times slower instead of 5. What happens to round robin's average time?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SERVICE_TICKS = {"a": 2, "b": 2, "c": 10} => SERVICE_TICKS = {"a": 2, "b": 2, "c": 30} -->
+   ```text
+   round robin                33%                   30   11.33 t
+   least connections           2%                    2    2.62 t
+   ```
+   Round robin's average jumps from 4.67 to 11.33 ticks: it keeps sending a third of all traffic to c, and every one of those requests takes 30 ticks, with up to 30 of them piled up on c at once. Least connections notices c's requests aren't finishing and sends it only 2% of the traffic, so its average barely moves. One slow server can ruin the average for everyone, unless the balancer reacts to load.
+   </details>
+
 ## Trade-offs
 
 | | Round robin | Least connections | Smooth weighted RR |

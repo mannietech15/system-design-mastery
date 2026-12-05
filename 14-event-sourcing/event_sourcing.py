@@ -20,6 +20,7 @@ Terms used below:
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 
 
@@ -35,12 +36,22 @@ class ConcurrencyError(Exception):
     """The stream changed since you read it. Re-read and decide again."""
 
 
+ACCOUNT_KINDS = ("Opened", "Deposited", "Withdrew")  # every kind Account.apply can replay
+
+
 class EventStore:
-    def __init__(self) -> None:
+    def __init__(self, kinds: Collection[str] = ACCOUNT_KINDS) -> None:
+        self.kinds = frozenset(kinds)  # the kinds this store's readers know how to replay
         self._streams: dict[str, list[Event]] = {}
 
     def append(self, stream: str, kind: str, amount: int, expected_version: int | None) -> Event:
         """Add one event. expected_version=None skips the concurrency check (see the demo)."""
+        # Append-only means a bad event can never be taken back, and one a reader can't
+        # replay breaks that stream for good. So check it BEFORE it becomes a fact.
+        if kind not in self.kinds:
+            raise ValueError(f"unknown event kind {kind!r}, expected one of {sorted(self.kinds)}")
+        if amount < 0:  # the kind says which way the money moves; the amount says how much
+            raise ValueError(f"amount must be >= 0, got {amount}")
         events = self._streams.setdefault(stream, [])
         if expected_version is not None and len(events) != expected_version:
             raise ConcurrencyError(f"{stream}: expected version {expected_version}, "
@@ -69,6 +80,8 @@ class Account:
             self.balance += event.amount
         elif event.kind == "Withdrew":
             self.balance -= event.amount
+        else:  # skipping an unknown event would replay history wrong, silently
+            raise ValueError(f"unknown event kind {event.kind!r} at version {event.version}")
         self.version = event.version
         self.events_applied += 1
 

@@ -6,7 +6,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import write_ahead_log
 from write_ahead_log import CorruptLogError, KeyValueStore, WriteAheadLog
 
 
@@ -121,6 +123,22 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(store.replayed, 0)
         self.assertEqual(store.data["k9"], "99")
         store.close()
+
+    def test_checkpoint_makes_the_rename_durable_before_emptying_the_log(self) -> None:
+        # The other order has a crash window with the old snapshot and an empty log: data loss.
+        store = KeyValueStore(self.dir, sync=True)
+        store.set("a", "1")
+        log_size_at_sync = []
+        with mock.patch.object(write_ahead_log, "fsync_directory",
+                               lambda _: log_size_at_sync.append(self.wal.stat().st_size)):
+            store.checkpoint()
+        store.close()
+        self.assertEqual(len(log_size_at_sync), 1)
+        self.assertGreater(log_size_at_sync[0], 0)  # the log still held the write when synced
+        self.assertEqual(self.wal.stat().st_size, 0)
+
+    def test_fsync_directory_runs_on_a_real_folder(self) -> None:
+        write_ahead_log.fsync_directory(self.dir)  # must not raise on Linux, macOS or Windows
 
     def test_replaying_an_old_log_over_a_new_snapshot_is_harmless(self) -> None:
         # The crash window inside checkpoint(): snapshot written, log not yet emptied.

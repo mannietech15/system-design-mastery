@@ -99,15 +99,24 @@ class Cluster:
         for other in self.nodes:
             if other is candidate or not self._reachable(candidate, other):
                 continue
+            if other.term > candidate.term:
+                self._see_term(candidate, other.term)  # a newer term exists: stop campaigning
+                return
             self._see_term(other, candidate.term)
-            # One vote per term, first come first served: that's what makes "majority" unique.
-            if other.term == candidate.term and other.voted_for in (None, candidate.id):
+            if self._grants_vote(other, candidate):
                 other.voted_for = candidate.id
                 self._reset_timer(other)
                 votes += 1
         if candidate.role is Role.CANDIDATE and votes > len(self.nodes) // 2:
-            candidate.role = Role.LEADER
-            self._send_heartbeats(candidate)  # announce at once, before anyone else times out
+            self._become_leader(candidate)
+
+    def _grants_vote(self, voter: Node, candidate: Node) -> bool:
+        # One vote per term, first come first served: that's what makes "majority" unique.
+        return voter.term == candidate.term and voter.voted_for in (None, candidate.id)
+
+    def _become_leader(self, node: Node) -> None:
+        node.role = Role.LEADER
+        self._send_heartbeats(node)  # announce at once, before anyone else times out
 
     def tick(self, step_ms: float = 10) -> None:
         self.now += step_ms

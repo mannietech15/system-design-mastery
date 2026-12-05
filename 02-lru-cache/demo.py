@@ -64,12 +64,12 @@ def main() -> None:
         for key in requests:
             read(sized, key)
         rates[capacity] = sized.hit_rate
-        print(f"      {capacity:<12}{capacity / KEYS:>10.0%}{sized.hit_rate:>10.1%}"
+        print(f"      {capacity:<12}{capacity / KEYS:>10.1%}{sized.hit_rate:>10.1%}"
               f"{sized.misses:>16,}")
     print()
-    print(f"RESULT: caching just {CAPACITIES[0] / KEYS:.0%} of the keys answered "
+    print(f"RESULT: caching just {CAPACITIES[0] / KEYS:.1%} of the keys answered "
           f"{rates[CAPACITIES[0]]:.0%} of requests from memory;")
-    print(f"        {CAPACITIES[-1] / KEYS:.0%} of the keys answered {rates[CAPACITIES[-1]]:.0%}. "
+    print(f"        {CAPACITIES[-1] / KEYS:.1%} of the keys answered {rates[CAPACITIES[-1]]:.0%}. "
           "Skewed traffic is why small caches work.")
 
 

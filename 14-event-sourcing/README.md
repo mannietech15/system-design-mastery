@@ -26,10 +26,10 @@ Your `accounts` table says customer 7 has a balance of 70. The customer says it 
 
 All in [event_sourcing.py](event_sourcing.py):
 
-- [`EventStore.append`](event_sourcing.py#L42-L50): the concurrency check is [lines 45-47](event_sourcing.py#L45-L47). `expected_version=None` skips it, which exists only so the demo can show the race.
-- [`Account.apply`](event_sourcing.py#L64-L73): the fold. Every state change in the system is one of these branches.
-- [`Account.load`](event_sourcing.py#L76-L85): replay from the start or from a snapshot, optionally stopping at a version.
-- [`Account.withdraw`](event_sourcing.py#L87-L93): a command. It checks the rules against the loaded state, then appends with `expected_version=self.version`, so it fails if anyone else got there first.
+- [`EventStore.append`](event_sourcing.py#L47-L61): it first refuses an event no reader could replay, an unknown kind or a negative amount ([lines 51-54](event_sourcing.py#L51-L54)), because an append-only store can never take one back. Then the concurrency check, [lines 56-58](event_sourcing.py#L56-L58). `expected_version=None` skips it, which exists only so the demo can show the race.
+- [`Account.apply`](event_sourcing.py#L75-L86): the fold. Every state change in the system is one of these branches.
+- [`Account.load`](event_sourcing.py#L88-L101): replay from the start or from a snapshot, optionally stopping at a version.
+- [`Account.withdraw`](event_sourcing.py#L103-L109): a command. It checks the rules against the loaded state, then appends with `expected_version=self.version`, so it fails if anyone else got there first.
 - `Event` is a frozen dataclass: trying to change one raises an error, and a test checks it.
 
 ## Run it
@@ -76,6 +76,31 @@ RESULT: the balance was always derived from events, so history and time travel c
 <!-- demo-output:end -->
 
 The race in part 3 is the one to remember. Without the version check, both withdrawals of 60 succeeded against a balance of 70, leaving -50. Each server made a correct decision *based on what it read*; they just read the same thing. With the check, server B's append was refused. It re-read the stream, saw a balance of 10, and refused the withdrawal itself.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`WITHDRAW = 30`**: both servers now try to take out 30 instead of 60, from a balance of 70. Does the version check still matter?
+   <details><summary>Answer</summary>
+
+   <!-- predict: WITHDRAW = 60 => WITHDRAW = 30 -->
+   ```text
+   no version check        A ok, B ok -> balance 10
+   expected_version check  A ok, B ok after retry -> balance 10
+   ```
+   Both runs end at 10, the right answer, because 30 + 30 fits in 70. The check still fired: B's append was refused, B re-read the account at its new version and decided again. That is the point of optimistic concurrency: it doesn't block anyone, it only forces a decision to be made on the latest state. Here the re-decision agreed with the first one; at 60 it didn't.
+   </details>
+
+2. **`SNAPSHOT_EVERY = 10_436, 100`**: a snapshot every 100 events instead of every 1,000. How many events does the fast rebuild replay?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SNAPSHOT_EVERY = 10_436, 1000 => SNAPSHOT_EVERY = 10_436, 100 -->
+   ```text
+   from the latest snapshot: replayed 37 events -> balance 10,436
+   ```
+   37 instead of 437: a rebuild replays at most one interval of events. The cost moves to writes: 104 snapshots saved instead of 10. Production systems pick the interval from how slow a rebuild may be, not from a rule of thumb.
+   </details>
 
 ## Trade-offs
 

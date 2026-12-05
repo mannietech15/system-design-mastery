@@ -27,11 +27,11 @@
 
 All in [url_shortener.py](url_shortener.py):
 
-- [`encode_base62` / `decode_base62`](url_shortener.py#L34-L53): repeated `divmod` by 62, and back.
-- [Line 27](url_shortener.py#L27) imports chapter 02's cache by adding its folder to the import path. Copying the code would mean two caches to fix when one has a bug.
-- [`RandomCodes.next_code`](url_shortener.py#L81-L88): retries on collision instead of overwriting. Overwriting would silently send someone else's link to your URL.
-- [`shorten`](url_shortener.py#L98-L105) refuses anything that isn't `http(s)://`. A shortener that accepts `javascript:` links lets attackers hide a script behind an innocent-looking URL.
-- [`resolve`](url_shortener.py#L107-L117): cache first, then the store, then fill the cache.
+- [`encode_base62` / `decode_base62`](url_shortener.py#L35-L54): repeated `divmod` by 62, and back.
+- [Line 28](url_shortener.py#L28) imports chapter 02's cache by adding its folder to the import path. Copying the code would mean two caches to fix when one has a bug.
+- [`RandomCodes.next_code`](url_shortener.py#L82-L96): retries on collision instead of overwriting. Overwriting would silently send someone else's link to your URL.
+- [`shorten`](url_shortener.py#L106-L113) refuses anything that isn't `http(s)://`. A shortener that accepts `javascript:` links lets attackers hide a script behind an innocent-looking URL.
+- [`resolve`](url_shortener.py#L115-L125): cache first, then the store, then fill the cache.
 
 ## Run it
 
@@ -74,6 +74,32 @@ RESULT: counting upward from one known code found 999 of the 999 other links;
 <!-- demo-output:end -->
 
 Part 2 is the one to show your team. With sequential codes, an attacker who sees *one* link (`1`) and counts upward finds **every one** of the other 999. With random codes, 10,000 guesses found nothing: 1,000 links in 3.5 trillion possible codes means a guess hits about once in 3.5 billion tries.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`CODE_LENGTH = 3`**: random codes, but only 3 characters long. How many of the 10,000 random guesses find a link?
+   <details><summary>Answer</summary>
+
+   <!-- predict: CODE_LENGTH = 7 => CODE_LENGTH = 3 -->
+   ```text
+   3 characters give 238,328 possible codes
+   random        guess random 3-character codes                38
+   ```
+   38. You can predict this without running anything: each guess hits with chance links / possible codes, 1,000 / 238,328, so 10,000 guesses should find about 42. Randomness only protects you when the code space is far bigger than the number of links: "unguessable" is a ratio, not a property of random codes.
+   </details>
+
+2. **`CODE_LENGTH = 4`**: one character more. How many links does the attacker find now?
+   <details><summary>Answer</summary>
+
+   <!-- predict: CODE_LENGTH = 7 => CODE_LENGTH = 4 -->
+   ```text
+   4 characters give 14,776,336 possible codes
+   random        guess random 4-character codes                 2
+   ```
+   2, against about 0.7 expected. Each extra character multiplies the code space by 62, so it divides the attacker's success rate by 62. At 7 characters, 10,000 guesses would expect to find 0.000003 links. The attacker's only lever is more guesses, and that is what chapter 01's rate limiter takes away.
+   </details>
 
 ## Trade-offs
 

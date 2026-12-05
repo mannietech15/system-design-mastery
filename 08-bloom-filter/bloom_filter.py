@@ -54,7 +54,7 @@ class BloomFilter:
         # trick behaves like k hashes for a Bloom filter, at the cost of one.
         digest = hashlib.blake2b(item.encode("utf-8"), digest_size=16).digest()
         h1 = int.from_bytes(digest[:8], "big")
-        h2 = int.from_bytes(digest[8:], "big") | 1  # odd, so steps never get stuck at 0
+        h2 = int.from_bytes(digest[8:], "big") | 1  # odd: a step of 0 is impossible if bits is even
         return [(h1 + i * h2) % self.bits for i in range(self.hash_count)]
 
     def add(self, item: str) -> None:

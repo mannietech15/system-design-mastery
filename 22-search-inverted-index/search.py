@@ -116,7 +116,10 @@ class InvertedIndex:
         """Words starting with `prefix`, most documents first. Binary search, not a scan."""
         if self._vocabulary is None:
             self._vocabulary = sorted(self.postings)
+        prefix = prefix.lower()  # the index holds tokenized (lowercase) words
         start = bisect.bisect_left(self._vocabulary, prefix)
-        end = bisect.bisect_left(self._vocabulary, prefix + "￿")  # just past the prefix
+        # "\uffff" sorts after every character a word can contain, so this lands just past
+        # the last word that starts with the prefix.
+        end = bisect.bisect_left(self._vocabulary, prefix + "\uffff")
         found = [(w, len(self.postings[w])) for w in self._vocabulary[start:end]]
         return sorted(found, key=lambda item: (-item[1], item[0]))[:top]

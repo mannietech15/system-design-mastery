@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 782 474" width="782" height="474" role="img" aria-label="Terminal running python demo.py">
+<style>text{font-family:ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace;font-size:13px;white-space:pre}.l{opacity:0}@media (prefers-reduced-motion:reduce){*{animation:none!important}.l{opacity:1}.t{display:none}}@keyframes type{0%{transform:translateX(0)}13.76%,100%{transform:translateX(126px)}}.t{animation:type 8.72s steps(16) infinite}@keyframes a0{0%,13.76%{opacity:0}14.33%,96.56%{opacity:1}100%{opacity:0}}.a0{animation:a0 8.72s linear infinite}@keyframes a1{0%,15.14%{opacity:0}15.71%,96.56%{opacity:1}100%{opacity:0}}.a1{animation:a1 8.72s linear infinite}@keyframes a2{0%,16.51%{opacity:0}17.09%,96.56%{opacity:1}100%{opacity:0}}.a2{animation:a2 8.72s linear infinite}@keyframes a3{0%,17.89%{opacity:0}18.46%,96.56%{opacity:1}100%{opacity:0}}.a3{animation:a3 8.72s linear infinite}@keyframes a4{0%,19.27%{opacity:0}19.84%,96.56%{opacity:1}100%{opacity:0}}.a4{animation:a4 8.72s linear infinite}@keyframes a5{0%,20.64%{opacity:0}21.22%,96.56%{opacity:1}100%{opacity:0}}.a5{animation:a5 8.72s linear infinite}@keyframes a6{0%,22.02%{opacity:0}22.59%,96.56%{opacity:1}100%{opacity:0}}.a6{animation:a6 8.72s linear infinite}@keyframes a7{0%,23.39%{opacity:0}23.97%,96.56%{opacity:1}100%{opacity:0}}.a7{animation:a7 8.72s linear infinite}@keyframes a8{0%,24.77%{opacity:0}25.34%,96.56%{opacity:1}100%{opacity:0}}.a8{animation:a8 8.72s linear infinite}@keyframes a9{0%,26.15%{opacity:0}26.72%,96.56%{opacity:1}100%{opacity:0}}.a9{animation:a9 8.72s linear infinite}@keyframes a10{0%,27.52%{opacity:0}28.10%,96.56%{opacity:1}100%{opacity:0}}.a10{animation:a10 8.72s linear infinite}@keyframes a11{0%,28.90%{opacity:0}29.47%,96.56%{opacity:1}100%{opacity:0}}.a11{animation:a11 8.72s linear infinite}@keyframes a12{0%,30.28%{opacity:0}30.85%,96.56%{opacity:1}100%{opacity:0}}.a12{animation:a12 8.72s linear infinite}@keyframes a13{0%,31.65%{opacity:0}32.22%,96.56%{opacity:1}100%{opacity:0}}.a13{animation:a13 8.72s linear infinite}@keyframes a14{0%,33.03%{opacity:0}33.60%,96.56%{opacity:1}100%{opacity:0}}.a14{animation:a14 8.72s linear infinite}@keyframes a15{0%,34.40%{opacity:0}34.98%,96.56%{opacity:1}100%{opacity:0}}.a15{animation:a15 8.72s linear infinite}@keyframes a16{0%,35.78%{opacity:0}36.35%,96.56%{opacity:1}100%{opacity:0}}.a16{animation:a16 8.72s linear infinite}@keyframes a17{0%,37.16%{opacity:0}37.73%,96.56%{opacity:1}100%{opacity:0}}.a17{animation:a17 8.72s linear infinite}@keyframes a18{0%,38.53%{opacity:0}39.11%,96.56%{opacity:1}100%{opacity:0}}.a18{animation:a18 8.72s linear infinite}@keyframes a19{0%,39.91%{opacity:0}40.48%,96.56%{opacity:1}100%{opacity:0}}.a19{animation:a19 8.72s linear infinite}@keyframes a20{0%,41.28%{opacity:0}41.86%,96.56%{opacity:1}100%{opacity:0}}.a20{animation:a20 8.72s linear infinite}</style>
+<rect width="782" height="474" rx="10" fill="#0B0D10" stroke="#2A313B" stroke-width="1.5"/>
+<path d="M0,10 a10,10 0 0 1 10,-10 h762 a10,10 0 0 1 10,10 v18 h-782 z" fill="#151A21"/>
+<circle cx="18" cy="14" r="5" fill="#FF5A4E"/><circle cx="36" cy="14" r="5" fill="#FFB224"/><circle cx="54" cy="14" r="5" fill="#3DD6B5"/>
+<text x="391.0" y="18" fill="#8B919B" text-anchor="middle" font-size="12">python demo.py</text>
+<text x="24" y="58" fill="#FFB224">$ python demo.py</text>
+<rect class="t" x="23" y="44" width="126px" height="20" fill="#0B0D10"/>
+<text class="l a0" x="24" y="76" fill="#ECE8E1">SIMULATION: an in-memory chat app built from chapters 06 and 13</text>
+<text class="l a1" x="24" y="94" fill="#ECE8E1"></text>
+<text class="l a2" x="24" y="112" fill="#ECE8E1">[1/3] 1,000 chats: ana asks on chat-1, ben replies 20 to 500 ms later on chat-2,</text>
+<text class="l a3" x="24" y="130" fill="#ECE8E1">      whose clock runs 80 ms behind. Replies sorted ABOVE the question:</text>
+<text class="l a4" x="24" y="148" fill="#ECE8E1">      by server timestamp: 116 (11.6%); by sequence number: 0</text>
+<text class="l a5" x="24" y="166" fill="#ECE8E1"></text>
+<text class="l a6" x="24" y="184" fill="#ECE8E1">[2/3] ana sends 2,000 messages; 20% of requests and 20% of replies are lost,</text>
+<text class="l a7" x="24" y="202" fill="#ECE8E1">      so her phone resends: 3,101 attempts in all. Messages stored:</text>
+<text class="l a8" x="24" y="220" fill="#ECE8E1">      without client_message_id   2,495  (495 duplicates)</text>
+<text class="l a9" x="24" y="238" fill="#ECE8E1">      with client_message_id      2,000  (0 duplicates)</text>
+<text class="l a10" x="24" y="256" fill="#ECE8E1"></text>
+<text class="l a11" x="24" y="274" fill="#ECE8E1">[3/3] A group of 100 sends 300 messages. 20 phones are offline for the first half,</text>
+<text class="l a12" x="24" y="292" fill="#ECE8E1">      and every phone crashes before acking 5% of the notices it handles</text>
+<text class="l a13" x="24" y="310" fill="#ECE8E1">      notices sent: 29,700; handed out: 31,235 (1,535 redelivered after a crash)</text>
+<text class="l a14" x="24" y="328" fill="#ECE8E1">      notices already covered by an earlier log read, dropped: 23,562</text>
+<text class="l a15" x="24" y="346" fill="#ECE8E1">      log reads: 7,973 (each one fetches every message missing from the screen)</text>
+<text class="l a16" x="24" y="364" fill="#ECE8E1">      phones showing every message exactly once, in order: 100 of 100</text>
+<text class="l a17" x="24" y="382" fill="#ECE8E1"></text>
+<text class="l a18" x="24" y="400" fill="#FFB224">RESULT: timestamps from two clocks misordered 11.6% of replies; sequence numbers, 0.</text>
+<text class="l a19" x="24" y="418" fill="#FFB224">        Without deduplication, retries stored 495 duplicate messages; with it, 0.</text>
+<text class="l a20" x="24" y="436" fill="#FFB224">        1,535 redelivered notices later, 100 of 100 phones show every message once, in order.</text>
+</svg>

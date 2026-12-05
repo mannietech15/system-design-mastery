@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" width="900" height="440" role="img" aria-label="The payment system. The shop sends a payment with an Idempotency-Key to the payments API, which drops retries it has already seen (chapter 13), appends a Requested event to the ledger (chapter 14) and puts a charge job on a queue (chapter 06). A worker takes the job and charges the card provider, passing the payment ID as the provider's idempotency key, then appends Succeeded to the ledger and only then acks the job. Every night, reconciliation compares the ledger with the provider's own list of charges and refunds any charge the ledger can't explain.">
+<defs><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FFB224"/></marker>
+<marker id="mm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8B919B"/></marker>
+<marker id="tm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3DD6B5"/></marker>
+<marker id="cm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FF5A4E"/></marker></defs>
+<rect width="900" height="440" rx="12" fill="#0B0D10" stroke="#262B33" stroke-width="1.5"/>
+<g font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<text x="40" y="44" font-size="20" font-weight="700" fill="#ECE8E1">Design a payment system: one key, end to end, and a ledger you can check</text>
+
+<rect x="40" y="90" width="130" height="56" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="105" y="116" font-size="15" fill="#ECE8E1" text-anchor="middle">shop</text>
+<text x="105" y="134" font-size="14" fill="#8B919B" text-anchor="middle">retries: same key</text>
+<line x1="172" y1="118" x2="248" y2="118" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<text x="210" y="108" font-size="14" fill="#8B919B" text-anchor="middle">pay</text>
+
+<rect x="250" y="90" width="190" height="56" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="345" y="116" font-size="15" fill="#ECE8E1" text-anchor="middle">payments API</text>
+<text x="345" y="134" font-size="14" fill="#8B919B" text-anchor="middle">drops retries, ch 13</text>
+<line x1="442" y1="118" x2="578" y2="118" stroke="#3DD6B5" stroke-width="2.2" marker-end="url(#tm)"/>
+<text x="510" y="108" font-size="14" fill="#8B919B" text-anchor="middle">Requested</text>
+
+<rect x="580" y="90" width="280" height="56" rx="8" fill="#12151A" stroke="#3DD6B5" stroke-width="2"/>
+<text x="720" y="116" font-size="15" fill="#ECE8E1" text-anchor="middle">ledger, append only, ch 14</text>
+<text x="720" y="134" font-size="14" fill="#3DD6B5" text-anchor="middle">Requested, Succeeded, Refunded</text>
+
+<line x1="345" y1="148" x2="345" y2="208" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<text x="355" y="184" font-size="14" fill="#8B919B">charge job</text>
+
+<rect x="250" y="210" width="190" height="56" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="345" y="236" font-size="15" fill="#ECE8E1" text-anchor="middle">job queue</text>
+<text x="345" y="254" font-size="14" fill="#8B919B" text-anchor="middle">at least once, ch 06</text>
+<line x1="442" y1="230" x2="518" y2="230" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<line x1="518" y1="250" x2="444" y2="250" stroke="#8B919B" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#mm)"/>
+<text x="480" y="270" font-size="14" fill="#8B919B" text-anchor="middle">ack last</text>
+
+<rect x="520" y="210" width="130" height="56" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="585" y="236" font-size="15" fill="#ECE8E1" text-anchor="middle">worker</text>
+<text x="585" y="254" font-size="14" fill="#8B919B" text-anchor="middle">may crash</text>
+<line x1="585" y1="208" x2="585" y2="150" stroke="#3DD6B5" stroke-width="2.2" marker-end="url(#tm)"/>
+<text x="595" y="184" font-size="14" fill="#3DD6B5">Succeeded</text>
+<line x1="652" y1="238" x2="728" y2="238" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+
+<rect x="730" y="210" width="130" height="56" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="795" y="236" font-size="15" fill="#ECE8E1" text-anchor="middle">card provider</text>
+<text x="795" y="254" font-size="14" fill="#8B919B" text-anchor="middle">loses messages</text>
+<text x="780" y="300" font-size="14" fill="#FFB224" text-anchor="end">Idempotency-Key: the payment ID, every attempt</text>
+
+<rect x="190" y="330" width="520" height="56" rx="8" fill="#12151A" stroke="#FF5A4E" stroke-width="2"/>
+<text x="450" y="356" font-size="15" fill="#ECE8E1" text-anchor="middle">nightly reconciliation</text>
+<text x="450" y="374" font-size="14" fill="#8B919B" text-anchor="middle">ledger vs the provider's charges: refund what can't be explained</text>
+<path d="M860,148 L880,148 L880,358 L712,358" fill="none" stroke="#FF5A4E" stroke-width="2.2" stroke-dasharray="6 5"/>
+<line x1="795" y1="268" x2="795" y2="356" stroke="#FF5A4E" stroke-width="2.2" stroke-dasharray="6 5"/>
+
+<text x="40" y="420" font-size="14" fill="#8B919B">Any reply can be lost and any worker can die; the same key makes every retry the same charge.</text>
+</g>
+</svg>

@@ -48,11 +48,12 @@ def main() -> None:
     wrong = sorted(k for r in ranges for k in buckets_a[r] if replica_a[k] != replica_b.get(k))
     print(f"      walking down only where hashes differ: {tree_a.comparisons} hash comparisons "
           f"found {len(ranges)} bad ranges")
-    print(f"      then comparing just those ranges' {keys_checked} keys found: {', '.join(wrong)}")
+    print(f"      then comparing just those ranges' {keys_checked:,} keys found: "
+          f"{', '.join(wrong)}")
     print(f"      (comparing every key directly would mean sending {KEYS:,} key hashes)")
     print()
 
-    index = 500
+    index = min(500, BUCKETS - 1)  # any leaf works; 500 when there are that many
     proof = tree_a.proof(index)
     print(f"[2/3] Prove range {index} is part of A, to someone who knows only A's root")
     print(f"      proof: {len(proof)} hashes ({len(proof) * 32} bytes) for {BUCKETS:,} leaves")

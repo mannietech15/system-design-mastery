@@ -55,7 +55,7 @@ SIMULATION: one lock service, lease TTL 10 s, simulated clock
       DEL without checking the owner   -> working at once: B, C
       release only if token matches    -> working at once: B
 
-[3/3] A pauses for 15 s while holding the lock (TTL 10 s). B gets it and writes.
+[3/3] A pauses for 15 s while holding the lock (TTL 10 s). B tries to take it and write.
       A wakes up and writes too:
       storage ignores tokens   B's write ok, A's write ok -> file says 'written by A (stale)'
       storage checks tokens    B's write ok, A's write rejected -> file says 'written by B'
@@ -67,6 +67,21 @@ RESULT: a lease alone did not stop two clients writing. Without fencing, the fil
 <!-- demo-output:end -->
 
 Part 2 shows bug 1: with a plain delete, B and C end up working at the same time. Part 3 shows bug 2: without fencing, A's stale data overwrites B's, even though the lock service behaved perfectly the whole time.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`PAUSE = 5.0`**: A's pause is now shorter than its 10-second lease. Does anything go wrong, with or without fencing tokens?
+   <details><summary>Answer</summary>
+
+   <!-- predict: PAUSE = 15.0  # => PAUSE = 5.0  # -->
+   ```text
+   storage ignores tokens   B never got the lock, A's write ok -> file says 'written by A'
+   RESULT: the pause ended before the lease did, so B never got the lock and only A
+   ```
+   Nothing goes wrong: A wakes up with its lease still valid, so B was refused and there's only one writer. That's why the lease-only design passes every test: in testing, pauses are short. The bug needs a pause longer than the lease, and garbage-collection pauses, VM migrations and swapping have no upper bound. A longer lease only makes the bug rarer. Fencing tokens make it impossible.
+   </details>
 
 ## Trade-offs
 

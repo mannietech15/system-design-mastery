@@ -16,6 +16,7 @@ PAYMENTS = 1000
 LOSS_RATE = 0.2  # chance the reply is lost AFTER the charge succeeded
 MAX_ATTEMPTS = 4
 CLIENTS = 1000
+RETRIES, BASE, CAP = 3, 0.1, 2.0  # per client in part 3; seconds
 
 
 class SimulatedClock:
@@ -80,15 +81,15 @@ def main() -> None:
     print()
 
     rng = random.Random(3)
-    print(f"[3/3] A blip: {CLIENTS:,} clients fail at the same moment and each retry 3 times "
-          "(base 0.1 s, cap 2 s)")
+    print(f"[3/3] A blip: {CLIENTS:,} clients fail at the same moment and each retry {RETRIES} "
+          f"times (base {BASE:g} s, cap {CAP:g} s)")
     print(f"      {'backoff':<22}{'total retries':>14}{'busiest 10 ms window':>23}")
     peaks = {}
     for label, jitter in (("exponential", False), ("exponential + jitter", True)):
         arrivals = []
         for _ in range(CLIENTS):
             elapsed = 0.0
-            for delay in backoff_delays(3, base=0.1, cap=2.0, jitter=jitter, rng=rng):
+            for delay in backoff_delays(RETRIES, base=BASE, cap=CAP, jitter=jitter, rng=rng):
                 elapsed += delay
                 arrivals.append(elapsed)
         peaks[jitter] = busiest_10ms(arrivals)
@@ -98,7 +99,8 @@ def main() -> None:
     print("        every customer paid once. Without jitter, every client retried in the same")
     print(f"        10 ms ({peaks[False]:,} requests). Jitter sent the same number of retries "
           "but")
-    print(f"        cut that peak to {peaks[True]:,}.")
+    verb = "cut" if peaks[True] < peaks[False] else "raised"  # see "Predict, then run"
+    print(f"        {verb} that peak to {peaks[True]:,}.")
 
 
 if __name__ == "__main__":

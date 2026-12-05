@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from event_sourcing import Account, ConcurrencyError, EventStore, SnapshotStore
 
+WITHDRAW = 60  # what each of the two racing servers tries to take out
+EVENTS, SNAPSHOT_EVERY = 10_436, 1000  # deliberately not a multiple of the interval
+
 
 def main() -> None:
     print("SIMULATION: an in-memory event store; two 'servers' are two objects in one process")
@@ -32,7 +35,8 @@ def main() -> None:
     print()
 
     print(f"[3/4] Two servers both read version {account.version} (balance {account.balance}) "
-          "and both try to withdraw 60")
+          f"and both try to withdraw {WITHDRAW}")
+    finals = {}
     for label, check in (("no version check", False), ("expected_version check", True)):
         race = EventStore()
         for kind, amount in [(e.kind, e.amount) for e in store.read(stream)]:
@@ -42,26 +46,26 @@ def main() -> None:
         for name, view in (("A", server_a), ("B", server_b)):
             try:
                 if check:
-                    view.withdraw(race, stream, 60)
+                    view.withdraw(race, stream, WITHDRAW)
                 else:
-                    race.append(stream, "Withdrew", 60, expected_version=None)
+                    race.append(stream, "Withdrew", WITHDRAW, expected_version=None)
                 outcomes.append(f"{name} ok")
             except ConcurrencyError:
                 retry = Account.load(race, stream)  # re-read and decide again
                 try:
-                    retry.withdraw(race, stream, 60)
+                    retry.withdraw(race, stream, WITHDRAW)
                     outcomes.append(f"{name} ok after retry")
                 except ValueError:
                     outcomes.append(f"{name} refused on retry (balance {retry.balance})")
-        final = Account.load(race, stream).balance
+        final = finals[check] = Account.load(race, stream).balance
         print(f"      {label:<24}{', '.join(outcomes)} -> balance {final}")
     print()
 
     long_stream = "account-busy"
-    long_store, snapshots = EventStore(), SnapshotStore(every=1000)
+    long_store, snapshots = EventStore(), SnapshotStore(every=SNAPSHOT_EVERY)
     long_store.append(long_stream, "Opened", 0, expected_version=0)
     live = Account.load(long_store, long_stream)
-    for _ in range(10_436):  # deliberately not a multiple of the snapshot interval
+    for _ in range(EVENTS):
         live.apply(long_store.append(long_stream, "Deposited", 1, expected_version=live.version))
         snapshots.maybe_save(long_stream, live)
     full = Account.load(long_store, long_stream)
@@ -73,10 +77,16 @@ def main() -> None:
           f"balance {fast.balance:,}")
     print()
     print("RESULT: the balance was always derived from events, so history and time travel came")
-    print("        free. Without a version check two withdrawals overdrew the account; with one,")
-    print("        the second was re-decided and refused. Snapshots cut a rebuild from")
-    print(f"        {full.events_applied:,} events to {fast.events_applied}.")
-
+    cut = f"{full.events_applied:,} events to {fast.events_applied:,}."
+    if finals[False] < 0:
+        print("        free. Without a version check two withdrawals overdrew the account; "
+              "with one,")
+        print("        the second was re-decided and refused. Snapshots cut a rebuild from")
+        print(f"        {cut}")
+    else:
+        print(f"        free. Both withdrawals fit, so the version check only made B re-read "
+              f"(balance {finals[True]}).")
+        print(f"        Snapshots cut a rebuild from {cut}")
 
 if __name__ == "__main__":
     main()

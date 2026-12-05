@@ -16,6 +16,7 @@ from cdn import Edge, Origin, normalized_key, raw_key
 EDGES, PAGES, REQUESTS, MINUTES = 5, 200, 50_000, 10
 USER_TO_EDGE_MS, EDGE_TO_ORIGIN_MS = 20, 150
 BODY_BYTES = 50_000
+MAX_AGE, SWR = 60, 30  # seconds: Cache-Control max-age and stale-while-revalidate
 
 
 @lru_cache(maxsize=None)  # several runs replay the same traffic; generate it once
@@ -62,17 +63,17 @@ def main() -> None:
           f"{EDGE_TO_ORIGIN_MS} ms")
     print()
 
-    origin, edges = run(max_age=60)
+    origin, edges = run(max_age=MAX_AGE)
     waits = waited_on_origin(edges)
     cdn_ms = USER_TO_EDGE_MS + EDGE_TO_ORIGIN_MS * waits / REQUESTS
-    print("[1/4] Pages cached for 60 s (Cache-Control: max-age=60)")
+    print(f"[1/4] Pages cached for {MAX_AGE} s (Cache-Control: max-age={MAX_AGE})")
     print(f"      {'':<16}{'origin requests':>16}{'avg latency':>14}")
     print(f"      {'no CDN':<16}{REQUESTS:>16,}{USER_TO_EDGE_MS + EDGE_TO_ORIGIN_MS:>11} ms")
     print(f"      {'with CDN':<16}{origin.requests:>16,}{cdn_ms:>11.0f} ms")
     print()
 
-    with_tags, _ = run(max_age=60, etags=True)
-    without, _ = run(max_age=60, etags=False)
+    with_tags, _ = run(max_age=MAX_AGE, etags=True)
+    without, _ = run(max_age=MAX_AGE, etags=False)
     revalidated = sum(e.outcomes.get("REVALIDATED", 0) for e in edges)
     print("[2/4] Expired copies are revalidated with If-None-Match")
     print(f"      {revalidated:,} came back 304 Not Modified (no body). Origin bytes sent: "
@@ -80,16 +81,16 @@ def main() -> None:
     print(f"      {without.bytes_sent / 1e6:,.0f} MB without.")
     print()
 
-    _, swr_edges = run(max_age=60, swr=30)
+    _, swr_edges = run(max_age=MAX_AGE, swr=SWR)
     first = sum(e.first_fetches for e in swr_edges)
-    print("[3/4] Add stale-while-revalidate=30: requests that waited on the origin")
+    print(f"[3/4] Add stale-while-revalidate={SWR}: requests that waited on the origin")
     print(f"      without: {waits:,}    with: {waited_on_origin(swr_edges):,} ({first:,} of them "
           "a page's first request at that edge,")
-    print("      the rest pages nobody asked for in over 90 s)")
+    print(f"      the rest pages nobody asked for in over {MAX_AGE + SWR} s)")
     print()
 
-    _, raw_edges = run(max_age=60, key=raw_key, tracking=True)
-    _, norm_edges = run(max_age=60, key=normalized_key, tracking=True)
+    _, raw_edges = run(max_age=MAX_AGE, key=raw_key, tracking=True)
+    _, norm_edges = run(max_age=MAX_AGE, key=normalized_key, tracking=True)
     raw_hits = sum(e.hit_rate for e in raw_edges) / EDGES
     norm_hits = sum(e.hit_rate for e in norm_edges) / EDGES
     print("[4/4] Real links carry tracking parameters (?utm_source=...) in any order")

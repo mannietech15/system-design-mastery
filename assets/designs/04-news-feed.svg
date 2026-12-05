@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" role="img" aria-label="The news feed. A post is appended to its author's post list, the source of truth. If the author has 1,000 followers or fewer, fan-out jobs go on a queue (chapter 06) and workers copy the post into the cached timeline of each active follower (chapter 02's LRU). A reader gets their cached timeline, merged with the newest posts of any followed author with more than 1,000 followers, which are pulled at read time; a reader with no cached timeline has it rebuilt from the post lists.">
+<defs>
+<marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FFB224"/></marker>
+<marker id="tm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3DD6B5"/></marker>
+</defs>
+<rect width="900" height="470" rx="12" fill="#0B0D10" stroke="#262B33" stroke-width="1.5"/>
+<g font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<text x="40" y="44" font-size="20" font-weight="700" fill="#ECE8E1">Push to most, pull the celebrities</text>
+<text x="40" y="70" font-size="14" fill="#8B919B">Write path on the left, read path on the right. The post lists are the truth; timelines are only a cache.</text>
+<rect x="40" y="100" width="180" height="64" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="130.0" y="127" font-size="15" font-weight="700" fill="#ECE8E1" text-anchor="middle">ana posts</text>
+<text x="130.0" y="148" font-size="14" fill="#8B919B" text-anchor="middle">1 append, always</text>
+<rect x="360" y="100" width="210" height="64" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="465.0" y="127" font-size="15" font-weight="700" fill="#ECE8E1" text-anchor="middle">post lists</text>
+<text x="465.0" y="148" font-size="14" fill="#8B919B" text-anchor="middle">one per author: the truth</text>
+<rect x="360" y="222" width="210" height="64" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="465.0" y="249" font-size="15" font-weight="700" fill="#ECE8E1" text-anchor="middle">fan-out queue</text>
+<text x="465.0" y="270" font-size="14" fill="#8B919B" text-anchor="middle">chapter 06, 100 followers a job</text>
+<rect x="40" y="290" width="180" height="64" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="130.0" y="317" font-size="15" font-weight="700" fill="#ECE8E1" text-anchor="middle">workers</text>
+<text x="130.0" y="338" font-size="14" fill="#8B919B" text-anchor="middle">copy into timelines</text>
+<rect x="360" y="344" width="210" height="64" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="465.0" y="371" font-size="15" font-weight="700" fill="#ECE8E1" text-anchor="middle">cached timelines</text>
+<text x="465.0" y="392" font-size="14" fill="#8B919B" text-anchor="middle">chapter 02 LRU, active users</text>
+<rect x="690" y="222" width="170" height="64" rx="8" fill="#12151A" stroke="#3DD6B5" stroke-width="2"/>
+<text x="775.0" y="249" font-size="15" font-weight="700" fill="#3DD6B5" text-anchor="middle">bob reads</text>
+<text x="775.0" y="270" font-size="14" fill="#8B919B" text-anchor="middle">newest 50, merged</text>
+<path d="M222,132 L356,132" fill="none" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<path d="M465,166 L465,218" fill="none" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<text x="453" y="198" font-size="14" fill="#8B919B" text-anchor="end">push: 1,000 followers or fewer</text>
+<path d="M358,254 L290,254 L290,310 L224,310" fill="none" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<path d="M224,334 L290,334 L290,376 L356,376" fill="none" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<path d="M572,376 L630,376 L630,270 L686,270" fill="none" stroke="#3DD6B5" stroke-width="2.2" marker-end="url(#tm)"/>
+<text x="640" y="330" font-size="14" fill="#3DD6B5" text-anchor="start">cached timeline</text>
+<path d="M572,132 L630,132 L630,238 L686,238" fill="none" stroke="#3DD6B5" stroke-width="2.2" marker-end="url(#tm)"/>
+<text x="640" y="160" font-size="14" fill="#8B919B" text-anchor="start">pull: more than 1,000</text>
+<text x="640" y="178" font-size="14" fill="#8B919B" text-anchor="start">followers, and rebuilds</text>
+<text x="640" y="196" font-size="14" fill="#8B919B" text-anchor="start">when bob isn't cached</text>
+<line x1="40" y1="428" x2="860" y2="428" stroke="#262B33" stroke-width="1.5"/>
+<text x="40" y="452" font-size="14" fill="#ECE8E1" text-anchor="start">In the demo, the most followed user had 9,612 followers: 97 jobs per post. Pushed to everyone, posts waited up to 158 s.</text>
+</g></svg>

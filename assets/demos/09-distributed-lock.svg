@@ -16,7 +16,7 @@
 <text class="l a7" x="24" y="202" fill="#ECE8E1">      DEL without checking the owner   -&gt; working at once: B, C</text>
 <text class="l a8" x="24" y="220" fill="#ECE8E1">      release only if token matches    -&gt; working at once: B</text>
 <text class="l a9" x="24" y="238" fill="#ECE8E1"></text>
-<text class="l a10" x="24" y="256" fill="#ECE8E1">[3/3] A pauses for 15 s while holding the lock (TTL 10 s). B gets it and writes.</text>
+<text class="l a10" x="24" y="256" fill="#ECE8E1">[3/3] A pauses for 15 s while holding the lock (TTL 10 s). B tries to take it and write.</text>
 <text class="l a11" x="24" y="274" fill="#ECE8E1">      A wakes up and writes too:</text>
 <text class="l a12" x="24" y="292" fill="#ECE8E1">      storage ignores tokens   B&#x27;s write ok, A&#x27;s write ok -&gt; file says &#x27;written by A (stale)&#x27;</text>
 <text class="l a13" x="24" y="310" fill="#ECE8E1">      storage checks tokens    B&#x27;s write ok, A&#x27;s write rejected -&gt; file says &#x27;written by B&#x27;</text>

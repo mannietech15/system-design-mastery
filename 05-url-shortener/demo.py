@@ -61,7 +61,8 @@ def main() -> None:
     rand_hits = attack(randomized, random_guesses)
     print(f"      {'codes':<14}{'strategy':<36}{'links found':>12}")
     print(f"      {'sequential':<14}{'count upward from the known code':<36}{seq_hits:>12,}")
-    print(f"      {'random':<14}{'guess random 7-character codes':<36}{rand_hits:>12,}")
+    guess_label = f"guess random {CODE_LENGTH}-character codes"
+    print(f"      {'random':<14}{guess_label:<36}{rand_hits:>12,}")
     print()
 
     clicks_shortener = URLShortener(SequentialCodes(), cache_capacity=50)

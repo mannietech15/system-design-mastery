@@ -30,11 +30,11 @@ Appending is cheap: it's a sequential write to the end of one file, with no seek
 
 All in [write_ahead_log.py](write_ahead_log.py):
 
-- [`append`](write_ahead_log.py#L46-L54): `[length][crc32 of length][crc32 of json][json]`, then `flush` (Python's buffer to the OS), then `fsync` (the OS to the disk).
-- [`read_valid`](write_ahead_log.py#L60-L85): walks records until the first bad one, and reports *where* the damage is. Damage that reaches the end of the file is a torn write; anything else is corruption. It checks the length's checksum before trusting the length.
-- [`_recover`](write_ahead_log.py#L100-L115): raises `CorruptLogError` on mid-log damage, and cuts off a torn tail. The cut matters: otherwise new records would be appended *after* the junk and could never be read back.
-- [`set`](write_ahead_log.py#L123-L126): log, *then* apply. The comment explains why the other order loses acknowledged writes.
-- [`checkpoint`](write_ahead_log.py#L133-L147): writes the snapshot to a temporary file, fsyncs it, and swaps it in with `os.replace`, which is atomic. A crash between the swap and emptying the log leaves a new snapshot plus the old log. Replaying `set`/`delete` twice gives the same result, so that window is harmless. A test proves it.
+- [`append`](write_ahead_log.py#L58-L66): `[length][crc32 of length][crc32 of json][json]`, then `flush` (Python's buffer to the OS), then `fsync` (the OS to the disk).
+- [`read_valid`](write_ahead_log.py#L72-L97): walks records until the first bad one, and reports *where* the damage is. Damage that reaches the end of the file is a torn write; anything else is corruption. It checks the length's checksum before trusting the length.
+- [`_recover`](write_ahead_log.py#L114-L129): raises `CorruptLogError` on mid-log damage, and cuts off a torn tail. The cut matters: otherwise new records would be appended *after* the junk and could never be read back.
+- [`set`](write_ahead_log.py#L137-L140): log, *then* apply. The comment explains why the other order loses acknowledged writes.
+- [`checkpoint`](write_ahead_log.py#L147-L163): writes the snapshot to a temporary file, fsyncs it, and swaps it in with `os.replace`, which is atomic. Then it fsyncs the *directory* ([`fsync_directory`](write_ahead_log.py#L36-L45)) before emptying the log: the rename must be on disk first, or a power cut could keep the empty log and lose the new snapshot. A crash between the swap and emptying the log leaves a new snapshot plus the old log. Replaying `set`/`delete` twice gives the same result, so that window is harmless. A test proves it.
 
 ## Run it
 
@@ -79,6 +79,32 @@ What to notice:
 - **One flipped byte, two possible reactions.** A naive "stop at the first bad record and truncate" recovery would have silently deleted 6 good records after the damage. This store refuses to start instead and leaves the file untouched. That's a production outage instead of silent data loss, and a human can usually do better than either.
 - **Recovery time depends on the log, not the data.** 2,000 writes to only 50 keys meant replaying 2,000 records, about 104 KB of log, for a state that fits in a 1 KB snapshot. After the checkpoint, recovery replays nothing.
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`DAMAGED_BYTE = -1`**: the bad disk flips the *last* byte of the log instead of a byte in record 1. Does the store refuse to start again?
+   <details><summary>Answer</summary>
+
+   <!-- predict: DAMAGED_BYTE = 30  # => DAMAGED_BYTE = -1  # -->
+   ```text
+   exactly like a torn write: the store started with 6 of 7 records, and the last
+   like a torn write and was cut off: user:6, acknowledged, is gone; and a
+   ```
+   No, it starts, and an acknowledged write is gone. Damage at the very end of the log looks exactly like a crash mid-append, so recovery cuts it off as junk. From the bytes alone, the store can't tell "never finished" from "finished, then damaged". A checksum detects damage; it can't tell you what caused it. This is one reason real databases keep copies on other machines ([chapter 19](../19-database-replication/)): a single disk can't protect you from its own failures.
+   </details>
+
+2. **`WRITES, KEYS = 2_000, 2_000`**: every write goes to a different key. How big is the snapshot now, compared with the log?
+   <details><summary>Answer</summary>
+
+   <!-- predict: WRITES, KEYS = 2_000, 50  # => WRITES, KEYS = 2_000, 2_000  # -->
+   ```text
+   before checkpoint: log 117,780 bytes, recovery replays 2,000 records
+   after checkpoint:  snapshot 45,780 bytes, recovery replays 0 records, 2,000 keys
+   ```
+   The snapshot grows from 1,090 bytes to 45,780, because a snapshot holds the *data* and there are now 2,000 keys. The log barely changed: it holds the *history*, 2,000 writes either way. Checkpoints win biggest when the same keys are written over and over (counters, balances, sessions). Recovery still replays 0 records, but now it has to load a bigger snapshot.
+   </details>
+
 ## Trade-offs
 
 | | fsync every write | Group commit | No fsync |
@@ -89,7 +115,7 @@ What to notice:
 
 - **Group commit.** fsync is slow, roughly one disk flush each. Batching writes that arrive close together into a single fsync, and acknowledging all of them after it, keeps full durability with far higher throughput. The demo's part 3 turns fsync off entirely just to run quickly.
 - **Checkpoint frequency** trades write work (rewriting the snapshot) against recovery time (log length). Real databases checkpoint incrementally instead of rewriting everything at once.
-- **Renames aren't fully durable until the directory is synced.** On Linux, after `os.replace`, the directory entry itself can still be lost in a power cut unless the directory is fsynced too. This chapter skips that to stay portable to Windows.
+- **Renames aren't fully durable until the directory is synced.** A file's name lives in its directory. On Linux, fsync on the file "does not necessarily ensure that the entry in the directory containing the file has also reached disk"; that needs an fsync on the directory too. The store does this after creating the log and after every checkpoint's rename. Python can't open a directory on Windows, so there the step is skipped.
 - **The log is also a replication stream.** Ship the same records to a replica and let it replay them, and you have a copy that follows the primary. Many databases replicate this way.
 - **What this chapter leaves out:** transactions (several changes committed together), log segments (many smaller files instead of one), and checksums on the snapshot itself.
 
@@ -131,4 +157,5 @@ Build these yourself in the chapter's code, then run `python challenges.py`. Its
 - PostgreSQL, [Write-Ahead Logging (WAL)](https://www.postgresql.org/docs/current/wal-intro.html): the rule and crash recovery.
 - SQLite, [Write-Ahead Logging](https://www.sqlite.org/wal.html): WAL mode and checkpoints.
 - Chang et al., [Bigtable](https://static.googleusercontent.com/media/research.google.com/en//archive/bigtable-osdi06.pdf) (OSDI 2006), §5.3: the commit log, recovery, and group commit.
+- Linux man page, [fsync(2)](https://man7.org/linux/man-pages/man2/fsync.2.html): why syncing a file doesn't sync its directory entry.
 - Python docs, [`os.fsync`](https://docs.python.org/3/library/os.html#os.fsync) and [`os.replace`](https://docs.python.org/3/library/os.html#os.replace).

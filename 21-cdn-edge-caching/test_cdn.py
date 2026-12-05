@@ -24,6 +24,20 @@ class CacheKeyTest(unittest.TestCase):
         self.assertNotEqual(normalized_key("https://s.example/p?lang=en"),
                             normalized_key("https://s.example/p?lang=fr"))
 
+    def test_the_order_of_a_repeated_parameter_still_matters(self) -> None:
+        # Regression for #41: sorting by (name, value) gave these two the same key, so the edge
+        # could serve the "price, then date" page to someone who asked for "date, then price".
+        self.assertNotEqual(normalized_key("https://s.example/list?sort=price&sort=date"),
+                            normalized_key("https://s.example/list?sort=date&sort=price"))
+        # Different parameters are still sorted, with each one's values kept in order.
+        self.assertEqual(normalized_key("https://s.example/p?b=2&a=1&a=3"),
+                         normalized_key("https://s.example/p?a=1&b=2&a=3"))
+
+    def test_a_parameter_without_a_value_still_matters(self) -> None:
+        # Regression test: blank values were dropped, so ?download and the plain URL shared a key.
+        self.assertNotEqual(normalized_key("https://s.example/file?download"),
+                            normalized_key("https://s.example/file"))
+
     def test_raw_key_keeps_every_spelling(self) -> None:
         self.assertNotEqual(raw_key("https://s.example/p?a=1&b=2"),
                             raw_key("https://s.example/p?b=2&a=1"))

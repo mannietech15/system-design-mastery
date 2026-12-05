@@ -28,7 +28,7 @@ All in [sharding.py](sharding.py):
 
 - [`RangePartitioner`](sharding.py#L40-L54): `bisect` over sorted boundaries. [`shards_for_range`](sharding.py#L52-L54) returns only the overlapping run of shards.
 - [`HashPartitioner`](sharding.py#L57-L68): reuses chapter 03's `stable_hash` ([line 28](sharding.py#L28) imports it). Its `shards_for_range` has to return *every* shard.
-- [`ShardedTable`](sharding.py#L71-L102): stores rows by the shard-key column and reports **how many shards each operation asked**, which is the number that turns into latency and load in a real system.
+- [`ShardedTable`](sharding.py#L71-L109): stores rows by the shard-key column and reports **how many shards each operation asked**, which is the number that turns into latency and load in a real system.
 
 ## Run it
 
@@ -75,6 +75,33 @@ Read the tables as a cost sheet:
 - **Hash on `customer`:** "one customer's orders" asks a single shard, but the customer placing 25% of all orders made their shard hold 1.73x the average, and looking up a single order by its ID has to ask every shard.
 
 There is no free option. You pick which queries to make cheap.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`SHARDS = 8`**: twice the shards. Does that cool the hot shard under range sharding? Under customer sharding?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SHARDS = 4 => SHARDS = 8 -->
+   ```text
+   range on order_id          0%       0%       0%       0%       0%       0%       0%     100%
+   hash on customer          35%      10%       8%      10%       9%       9%       9%      10%
+   rows per shard: 6,879, 2,110, 1,540, 2,030, 1,777, 1,859, 1,777, 2,028 (biggest is 2.75x the average)
+   ```
+   Neither. Range sharding still sends 100% of new orders to the last shard: more shards just means more idle ones. Customer sharding gets *worse* relative to the average (1.73x became 2.75x), because big-corp's quarter of all orders can't be split: it all lands on one shard however many you add, while the average shrinks. Adding machines fixes load that spreads, never a single hot key. Range queries now ask 8 shards instead of 4.
+   </details>
+
+2. **`BIG_SHARE = 0.0`**: no giant customer, just 999 ordinary ones. Is sharding by customer still a bad idea?
+   <details><summary>Answer</summary>
+
+   <!-- predict: BIG_SHARE = 0.25 => BIG_SHARE = 0.0 -->
+   ```text
+   hash on customer          24%      26%      23%      27%
+   rows per shard: 4,824, 5,177, 4,577, 5,422 (biggest is 1.08x the average)
+   ```
+   No, it's a good one now: writes spread nearly as evenly as hashing on order_id, and "all orders for one customer" asks 1 shard instead of 4. The shard key wasn't the problem; the data was. That's why you look at the real distribution of a candidate key (its biggest values, not its average) before choosing it.
+   </details>
 
 ## Trade-offs
 

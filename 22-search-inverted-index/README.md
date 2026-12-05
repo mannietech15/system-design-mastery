@@ -35,7 +35,7 @@ All in [search.py](search.py):
 - [`search_all`](search.py#L60-L82): sort the lists by length and start from the shortest ([line 66](search.py#L66)), then merge-walk each next list, or switch to binary search when it is more than 8 times longer ([line 68](search.py#L68)).
 - [`_probe`](search.py#L84-L95): the binary-search intersection. It counts the steps a binary search takes, so the demo can report a fair "postings checked".
 - [`bm25`](search.py#L97-L113): idf on [line 106](search.py#L106), saturating and length-normalized tf on [line 111](search.py#L111).
-- [`complete`](search.py#L115-L122): two `bisect` calls find the block of words that start with the prefix.
+- [`complete`](search.py#L115-L125): two `bisect` calls find the block of words that start with the prefix.
 
 ## Run it
 
@@ -84,6 +84,32 @@ What to notice:
 - **A rare word makes a query cheap.** "lonuwa shoes" checked only 405 postings: the model name's list is tiny, so each of its IDs was binary-searched in the long "shoes" list instead of walking that list.
 - **Counting matches rewards spam.** The keyword-stuffed listing repeats the query words, so a naive count put it first. BM25 gives diminishing credit for repeats and damps its length, so it fell to last.
 - **Typeahead is a range lookup, not a scan.** Each keystroke is two binary searches over 1,548 sorted words, then a sort of the small block that matched.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`"shoes " * 1000`**: the spammer repeats "shoes" 1,000 times instead of 15. Does it climb the BM25 ranking now?
+   <details><summary>Answer</summary>
+
+   <!-- predict: "shoes " * 15 => "shoes " * 1000 -->
+   ```text
+   1         keyword-stuffed listing     waterproof trail runner
+   3         plain running shoe          keyword-stuffed listing
+   ```
+   No, it stays last. Saturation means the 1,000th "shoes" adds almost nothing, and length normalization damps a 1,000-word title hard. Counting matches still puts it first: with a naive score, more spam is always better.
+   </details>
+
+2. **`QUERY = "shoes for men"`**: a vague query, where none of the three new listings has "for" or "men". Who wins now?
+   <details><summary>Answer</summary>
+
+   <!-- predict: QUERY = "waterproof trail running shoes" => QUERY = "shoes for men" -->
+   ```text
+   shoes for men                                33,001  3,278          True
+   1         keyword-stuffed listing     keyword-stuffed listing
+   ```
+   The spam wins under BM25 too. When "shoes" is the only word the three listings match, the 17 copies still score a little above one copy: saturation flattens repeats, it doesn't ignore them. BM25 beats spam by rewarding the *other* words a real listing matches, so it's only as good as the query. That's one reason real search engines also use signals the seller can't type, such as clicks and sales. Also note the cost: "shoes" and "for" are common, so the query checked 33,001 postings.
+   </details>
 
 ## Trade-offs
 

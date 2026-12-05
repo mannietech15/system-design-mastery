@@ -52,9 +52,14 @@ def encode(lat: float, lon: float, precision: int) -> str:
 
 def bounds(geohash: str) -> tuple[float, float, float, float]:
     """(lat_min, lat_max, lon_min, lon_max) of the cell `geohash` stands for."""
+    if not geohash:
+        raise ValueError("geohash must not be empty")
     lat_range, lon_range, use_lon = [-90.0, 90.0], [-180.0, 180.0], True
     for char in geohash:
-        value = BASE32.index(char)
+        try:
+            value = BASE32.index(char)
+        except ValueError:
+            raise ValueError(f"invalid geohash character {char!r}") from None
         for shift in range(4, -1, -1):
             span = lon_range if use_lon else lat_range
             middle = (span[0] + span[1]) / 2
@@ -92,6 +97,8 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 class GeoIndex:
     def __init__(self, precision: int) -> None:
+        if precision < 1:
+            raise ValueError(f"precision must be >= 1, got {precision}")
         self.precision = precision
         self._cells: dict[str, list[tuple[str, float, float]]] = defaultdict(list)
         self.examined = 0  # candidates distance-checked by the last search

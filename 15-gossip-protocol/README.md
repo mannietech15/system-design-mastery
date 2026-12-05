@@ -17,7 +17,7 @@ A cluster of 5,000 nodes needs every node to know a few things: which nodes are 
 
 **Rounds and random peers.** In each **round**, every live node picks **fanout** random peers (1 here) and exchanges its view with them. Here that's **push-pull**: both sides send what they know, so news travels in both directions.
 
-**Versioned state.** Each piece of information is a key with a **version** number. When two views disagree, the higher version wins. That makes merging order-independent: it doesn't matter who heard what first, everyone ends up with the newest value.
+**Versioned state.** Each piece of information is a key with a **version** number. When two views disagree, the higher version wins, and a tie goes to the larger value. That makes merging order-independent: it doesn't matter who heard what first, everyone ends up with the newest value.
 
 **Why it's fast.** After round 1, a few nodes know; each of them tells someone in round 2, and so on. The number of informed nodes grows roughly geometrically at first, so the rounds needed grow with the **logarithm** of the cluster size. Going from 1,000 to 10,000 nodes adds about one round, not ten times as many.
 
@@ -27,10 +27,10 @@ A cluster of 5,000 nodes needs every node to know a few things: which nodes are 
 
 All in [gossip.py](gossip.py):
 
-- [`Node.merge`](gossip.py#L35-L40): higher version wins; a rising heartbeat records when that peer was last heard from.
-- [`tick`](gossip.py#L72-L85): every live node bumps its heartbeat, then gossips with random peers. All exchanges in a round use the views **as they were at the start of the round**, so news can't hop several times within one round. An earlier draft of this chapter forgot that and made gossip look faster than it really is.
-- [`_random_peers`](gossip.py#L87-L91): picks peers by index without building a list of everyone else, which would cost size × size per round. That's what made the 10,000-node run go from minutes to seconds.
-- [`suspects`](gossip.py#L105-L109): the timeout rule.
+- [`Node.merge`](gossip.py#L36-L44): higher version wins, and a tie goes to the larger value; a rising heartbeat records when that peer was last heard from.
+- [`tick`](gossip.py#L76-L89): every live node bumps its heartbeat, then gossips with random peers. All exchanges in a round use the views **as they were at the start of the round**, so news can't hop several times within one round. An earlier draft of this chapter forgot that and made gossip look faster than it really is.
+- [`_random_peers`](gossip.py#L91-L95): picks peers by index without building a list of everyone else, which would cost size × size per round. That's what made the 10,000-node run go from minutes to seconds.
+- [`suspects`](gossip.py#L109-L116): the timeout rule.
 
 ## Run it
 
@@ -64,13 +64,13 @@ SIMULATION: nodes in one process, messages are dict copies, time is in rounds
       With 20% message loss, how many (observer, healthy peer) pairs were ever
       wrongly suspected? 2,450 pairs are possible.
         timeout  first to notice  all noticed  wrong pairs
-              2        +1 rounds    +8 rounds        2,429
-              6        +7 rounds   +13 rounds           58
+              2        +1 rounds    +8 rounds        2,447
+              6        +7 rounds   +13 rounds           72
 
 RESULT: 10,000 nodes learned an update in 11 rounds, each node sending 2 messages
         a round, and the rumour still spread with 30% loss and 20% of nodes dead.
         A short timeout noticed the crash sooner (+1 vs +7 rounds) but wrongly
-        suspected 2,429 healthy pairs, against 58 with the longer one.
+        suspected 2,447 healthy pairs, against 72 with the longer one.
 ```
 <!-- demo-output:end -->
 
@@ -78,7 +78,42 @@ What to notice:
 
 - **Logarithmic growth.** Going from 10 to 10,000 nodes (1,000x) took the rounds from 3 to 11, close to log₂ of the cluster size, while each node sent 2 messages per round regardless of size.
 - **Robustness.** With 30% of messages lost *and* 200 of the 1,000 nodes dead, the update still reached every live node in 14 rounds instead of 10. There was no retry logic and no failover code: randomness routes around failure by itself.
-- **The detection trade-off.** A 2-round timeout noticed the crash one round later, but under 20% message loss it wrongly suspected healthy peers in almost every possible pair (2,429 of 2,450). A 6-round timeout took 7 rounds to notice but raised 58 false suspicions. The diagram above shows the slow tail too: 12 of 16 after round 2, then 15, then 16.
+- **The detection trade-off.** A 2-round timeout noticed the crash one round later, but under 20% message loss it wrongly suspected healthy peers in almost every possible pair (2,447 of 2,450). A 6-round timeout took 7 rounds to notice but raised 72 false suspicions. The diagram above shows the slow tail too: 12 of 16 after round 2, then 15, then 16.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`FANOUT = 2`**: every node gossips with 2 peers a round instead of 1. Twice as fast? Twice the messages?
+   <details><summary>Answer</summary>
+
+   <!-- predict: FANOUT = 1 => FANOUT = 2 -->
+   ```text
+   10,000                       8         13.3               32.0
+   RESULT: 10,000 nodes learned an update in 8 rounds, each node sending 4 messages
+   ```
+   Neither. 10,000 nodes now take 8 rounds instead of 11, not 5 or 6, and each node sends 32 messages in all instead of 22, not 44. Doubling the per-round cost bought about a quarter fewer rounds: spreading is already logarithmic, so extra fanout mostly sends rumours to nodes that already know. It did help detection: with 2 heartbeat partners a round, the 6-round timeout made 0 false accusations instead of 72.
+   </details>
+
+2. **`LOSS, CRASHED = 0.7, 0.2`**: 70% of messages lost. Does the rumour still reach every live node?
+   <details><summary>Answer</summary>
+
+   <!-- predict: LOSS, CRASHED = 0.3, 0.2 => LOSS, CRASHED = 0.7, 0.2 -->
+   ```text
+   rounds until every live node knows: 27 (vs 10 with no failures)
+   ```
+   Yes, in 27 rounds instead of 10. Gossip has no single path that can break: every round, every node that knows tries again with a new random peer, so loss slows it down but doesn't stop it. That's why systems use gossip for membership and cluster state, where "eventually, despite failures" matters more than "right now".
+   </details>
+
+3. **`TIMEOUTS = (2, 12)`**: compare the 2-round timeout with a 12-round one.
+   <details><summary>Answer</summary>
+
+   <!-- predict: TIMEOUTS = (2, 6) => TIMEOUTS = (2, 12) -->
+   ```text
+   12       +13 rounds   +19 rounds            0
+   ```
+   No false alarms, but the first node notices the crash only after 13 rounds and the last after 19, against +7 and +13 with a timeout of 6. That is the trade-off every failure detector makes: a longer timeout buys fewer wrong suspicions with a slower reaction to real deaths.
+   </details>
 
 ## Trade-offs
 
@@ -91,7 +126,7 @@ What to notice:
 
 - **The last few nodes are slow.** Early rounds inform many nodes each; the final stragglers are found only when someone happens to pick them. *Pull* helps here, because uninformed nodes ask, so push-pull beats pure push at the end.
 - **Message size grows with state.** Sending your whole view every round is fine for small state. Real systems send compact digests ("here are my versions") first and only the entries the other side is missing.
-- **One writer per key.** "Higher version wins" works because each key has one writer (a node's own heartbeat or status). If two nodes write the same key with the same version, views can disagree forever. Use per-node keys, or break ties by node ID.
+- **One writer per key.** "Higher version wins" assumes each key has one writer (a node's own heartbeat or status). If two nodes write the same key with the same version, the tie rule keeps every node in agreement, but only by throwing one of the writes away, silently. Without a tie rule, views could disagree forever. For data you can't lose, use per-node keys.
 - **Suspicion should be cautious.** A simple timeout confuses "slow" with "dead". Under message loss or a long GC pause, healthy nodes get suspected. Real protocols add indirect checks and a suspicion phase before declaring a node dead.
 - **Anyone in the gossip can lie.** A compromised node can spread false state everywhere. Authenticate cluster members.
 

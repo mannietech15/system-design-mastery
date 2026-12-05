@@ -75,6 +75,18 @@ class ElectionTest(unittest.TestCase):
         self.assertEqual(len(nodes.leaders()), 1)
         self.assertIs(nodes.nodes[old].role, Role.FOLLOWER)
 
+    def test_a_candidate_that_meets_a_higher_term_steps_down(self) -> None:
+        # Raft, Figure 2: any message with a higher term turns the receiver into a follower of
+        # that term. Before this rule the candidate kept campaigning on its stale term.
+        cluster = Cluster(5, random.Random(1))
+        cluster.partition({0, 1}, {2, 3, 4})  # it can't win, so no heartbeat will correct it
+        candidate, voter = cluster.nodes[0], cluster.nodes[1]
+        candidate.term, candidate.role, candidate.voted_for = 2, Role.CANDIDATE, 0
+        voter.term = 5
+        cluster._request_votes(candidate)
+        self.assertEqual((candidate.term, candidate.role, candidate.voted_for),
+                         (5, Role.FOLLOWER, None))
+
     def test_identical_timeouts_split_the_vote(self) -> None:
         self.assertIsNone(cluster(timeout_ms=(150, 150)).run_until_leader(2000))
 

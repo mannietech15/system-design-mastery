@@ -74,13 +74,20 @@ class ShardedTable:
         self.shard_key = shard_key  # which column of a row decides its shard
         self.shards: list[dict[str, dict[str, str]]] = [{} for _ in range(partitioner.shard_count)]
         self.writes_per_shard = [0] * partitioner.shard_count
+        self._primary_keys: set[str] = set()  # across ALL shards, to enforce uniqueness
 
     def insert(self, primary_key: str, row: dict[str, str]) -> int:
-        """Store `row` under `primary_key` on the shard its shard-key column maps to."""
+        """Store a NEW row on the shard its shard-key column maps to. Like SQL INSERT, a
+        primary key that already exists is an error."""
         if self.shard_key not in row:
             raise KeyError(f"row has no shard key column {self.shard_key!r}")
+        if primary_key in self._primary_keys:
+            # Each shard only sees its own keys, so no single shard can catch this. Silently
+            # storing it would leave two copies if the shard key changed (old shard, new shard).
+            raise ValueError(f"primary key {primary_key!r} already exists")
         shard = self.partitioner.shard_for(row[self.shard_key])
         self.shards[shard][primary_key] = row
+        self._primary_keys.add(primary_key)
         self.writes_per_shard[shard] += 1
         return shard
 

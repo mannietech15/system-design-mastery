@@ -114,6 +114,10 @@ def simulate_hot_key(arrivals: list[float], expiry: float, recompute: float, mod
     """
     if mode not in ("naive", "single-flight", "xfetch"):
         raise ValueError(f"unknown mode {mode!r}")
+    if recompute <= 0:
+        raise ValueError("recompute must be positive")
+    if beta <= 0:
+        raise ValueError("beta must be positive")
     loads = waited = 0
     original_expiry, first_start = expiry, None
     lands_at = None  # when the first recompute already under way will refresh the cache

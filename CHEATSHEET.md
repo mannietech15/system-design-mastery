@@ -52,6 +52,12 @@ Every chapter on one page: the idea, the trade-off, a number worth remembering (
 |---|---|---|---|---|
 | [25 Authorization](25-authorization/) | Check "may this user do this to this object?" on every request, in one place, deny by default | A 404 hides which IDs exist but confuses users who should ask for access | Checking only the login, one user read 2,987 others' documents; checking every request, 0 | "How do you stop users reading each other's data?" |
 
+## Planning
+
+| Chapter | The idea in one line | The trade-off | Remember | Answers |
+|---|---|---|---|---|
+| [26 Capacity Estimation](26-capacity-estimation/) | Per second = per day / 100,000; plan for peak; in flight = rate x time (Little's Law); divide by 0.7 for headroom | A lower utilization target buys room for bursts with more servers | Rounding cost at most 22%; Little's Law 154.2 predicted, 154.3 measured; one worker at 95% busy: 16x its work time | "How many servers do you need?" |
+
 ## Rules of thumb that come up in every interview
 
 - **A majority of n is n / 2 + 1** (rounded down for the division). 5 nodes survive 2 failures; 4 survive only 1.

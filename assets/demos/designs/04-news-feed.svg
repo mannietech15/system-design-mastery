@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 814 456" width="814" height="456" role="img" aria-label="Terminal running python demo.py">
+<style>text{font-family:ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace;font-size:13px;white-space:pre}.l{opacity:0}@media (prefers-reduced-motion:reduce){*{animation:none!important}.l{opacity:1}.t{display:none}}@keyframes type{0%{transform:translateX(0)}13.95%,100%{transform:translateX(126px)}}.t{animation:type 8.60s steps(16) infinite}@keyframes a0{0%,13.95%{opacity:0}14.53%,96.51%{opacity:1}100%{opacity:0}}.a0{animation:a0 8.60s linear infinite}@keyframes a1{0%,15.35%{opacity:0}15.93%,96.51%{opacity:1}100%{opacity:0}}.a1{animation:a1 8.60s linear infinite}@keyframes a2{0%,16.74%{opacity:0}17.33%,96.51%{opacity:1}100%{opacity:0}}.a2{animation:a2 8.60s linear infinite}@keyframes a3{0%,18.14%{opacity:0}18.72%,96.51%{opacity:1}100%{opacity:0}}.a3{animation:a3 8.60s linear infinite}@keyframes a4{0%,19.53%{opacity:0}20.12%,96.51%{opacity:1}100%{opacity:0}}.a4{animation:a4 8.60s linear infinite}@keyframes a5{0%,20.93%{opacity:0}21.51%,96.51%{opacity:1}100%{opacity:0}}.a5{animation:a5 8.60s linear infinite}@keyframes a6{0%,22.33%{opacity:0}22.91%,96.51%{opacity:1}100%{opacity:0}}.a6{animation:a6 8.60s linear infinite}@keyframes a7{0%,23.72%{opacity:0}24.30%,96.51%{opacity:1}100%{opacity:0}}.a7{animation:a7 8.60s linear infinite}@keyframes a8{0%,25.12%{opacity:0}25.70%,96.51%{opacity:1}100%{opacity:0}}.a8{animation:a8 8.60s linear infinite}@keyframes a9{0%,26.51%{opacity:0}27.09%,96.51%{opacity:1}100%{opacity:0}}.a9{animation:a9 8.60s linear infinite}@keyframes a10{0%,27.91%{opacity:0}28.49%,96.51%{opacity:1}100%{opacity:0}}.a10{animation:a10 8.60s linear infinite}@keyframes a11{0%,29.30%{opacity:0}29.88%,96.51%{opacity:1}100%{opacity:0}}.a11{animation:a11 8.60s linear infinite}@keyframes a12{0%,30.70%{opacity:0}31.28%,96.51%{opacity:1}100%{opacity:0}}.a12{animation:a12 8.60s linear infinite}@keyframes a13{0%,32.09%{opacity:0}32.67%,96.51%{opacity:1}100%{opacity:0}}.a13{animation:a13 8.60s linear infinite}@keyframes a14{0%,33.49%{opacity:0}34.07%,96.51%{opacity:1}100%{opacity:0}}.a14{animation:a14 8.60s linear infinite}@keyframes a15{0%,34.88%{opacity:0}35.47%,96.51%{opacity:1}100%{opacity:0}}.a15{animation:a15 8.60s linear infinite}@keyframes a16{0%,36.28%{opacity:0}36.86%,96.51%{opacity:1}100%{opacity:0}}.a16{animation:a16 8.60s linear infinite}@keyframes a17{0%,37.67%{opacity:0}38.26%,96.51%{opacity:1}100%{opacity:0}}.a17{animation:a17 8.60s linear infinite}@keyframes a18{0%,39.07%{opacity:0}39.65%,96.51%{opacity:1}100%{opacity:0}}.a18{animation:a18 8.60s linear infinite}@keyframes a19{0%,40.47%{opacity:0}41.05%,96.51%{opacity:1}100%{opacity:0}}.a19{animation:a19 8.60s linear infinite}</style>
+<rect width="814" height="456" rx="10" fill="#0B0D10" stroke="#2A313B" stroke-width="1.5"/>
+<path d="M0,10 a10,10 0 0 1 10,-10 h794 a10,10 0 0 1 10,10 v18 h-814 z" fill="#151A21"/>
+<circle cx="18" cy="14" r="5" fill="#FF5A4E"/><circle cx="36" cy="14" r="5" fill="#FFB224"/><circle cx="54" cy="14" r="5" fill="#3DD6B5"/>
+<text x="407.0" y="18" fill="#8B919B" text-anchor="middle" font-size="12">python demo.py</text>
+<text x="24" y="58" fill="#FFB224">$ python demo.py</text>
+<rect class="t" x="23" y="44" width="126px" height="20" fill="#0B0D10"/>
+<text class="l a0" x="24" y="76" fill="#ECE8E1">SIMULATION: 10,000 users in one process; seeded traffic, 1 step = 1 simulated second</text>
+<text class="l a1" x="24" y="94" fill="#ECE8E1"></text>
+<text class="l a2" x="24" y="112" fill="#ECE8E1">[1/3] Each user follows up to 30 others, picked by popularity. Followers:</text>
+<text class="l a3" x="24" y="130" fill="#ECE8E1">      median user 6, most followed 9,612. One post from them is 97 fan-out jobs of 100 followers.</text>
+<text class="l a4" x="24" y="148" fill="#ECE8E1">      120 s of traffic: 20 posts and 200 reads a second; workers finish 40 jobs a second.</text>
+<text class="l a5" x="24" y="166" fill="#ECE8E1"></text>
+<text class="l a6" x="24" y="184" fill="#ECE8E1">[2/3] The same traffic, three ways. Lag: seconds until every follower has the post.</text>
+<text class="l a7" x="24" y="202" fill="#ECE8E1">      strategy                 timeline  lists read   jobs left  median lag  worst lag</text>
+<text class="l a8" x="24" y="220" fill="#ECE8E1">                                 writes    per read  at the end</text>
+<text class="l a9" x="24" y="238" fill="#ECE8E1">      push to everyone           68,702         6.6       6,307        87 s      158 s</text>
+<text class="l a10" x="24" y="256" fill="#ECE8E1">      pull everything                 0        25.5           0         0 s        0 s</text>
+<text class="l a11" x="24" y="274" fill="#ECE8E1">      hybrid: pull &gt; 1,000        6,822        12.4           0         0 s        0 s</text>
+<text class="l a12" x="24" y="292" fill="#ECE8E1"></text>
+<text class="l a13" x="24" y="310" fill="#ECE8E1">[3/3] Once the queues drain, all three show the same timeline to 10,000 of 10,000 users.</text>
+<text class="l a14" x="24" y="328" fill="#ECE8E1">      Only 2,000 timelines stay in memory (chapter 02&#x27;s LRU). Push skipped 734,278 deliveries</text>
+<text class="l a15" x="24" y="346" fill="#ECE8E1">      to users who hadn&#x27;t read lately, and rebuilt the timeline on the 26% of reads that missed.</text>
+<text class="l a16" x="24" y="364" fill="#ECE8E1"></text>
+<text class="l a17" x="24" y="382" fill="#FFB224">RESULT: the worst lag was 158 s pushing to everyone, 0 s with the hybrid, which made</text>
+<text class="l a18" x="24" y="400" fill="#FFB224">        10% of push&#x27;s timeline writes and 49% of pull&#x27;s list reads.</text>
+<text class="l a19" x="24" y="418" fill="#FFB224">        All three showed the same timeline to 10,000 of 10,000 users.</text>
+</svg>

@@ -28,8 +28,8 @@ All in [leader_election.py](leader_election.py). The network is an in-memory loo
 
 - [`_see_term`](leader_election.py#L81-L84): the single rule that resolves most conflicts. Higher term seen, so become a follower in that term.
 - [`_send_heartbeats`](leader_election.py#L86-L95): followers reset their timers. If the leader meets a node with a higher term, it steps down.
-- [`_request_votes`](leader_election.py#L97-L110): the one-vote-per-term check is on [line 104](leader_election.py#L104).
-- [`tick`](leader_election.py#L112-L128): every node whose timer expired becomes a candidate *in the same instant*, before any votes are counted. That's what lets identical timeouts produce split votes, as they would in a real cluster.
+- [`_request_votes`](leader_election.py#L97-L111): asks every reachable node for its vote. A candidate that meets a higher term stops at once and follows it, the same rule as `_see_term`. The one-vote-per-term check is [`_grants_vote`](leader_election.py#L113-L115).
+- [`tick`](leader_election.py#L121-L137): every node whose timer expired becomes a candidate *in the same instant*, before any votes are counted. That's what lets identical timeouts produce split votes, as they would in a real cluster.
 
 ## Run it
 
@@ -73,6 +73,22 @@ What each part shows:
 - **Failover time is roughly the election timeout.** The crashed leader was replaced 190 ms later: followers first had to notice the silence, then one won an election.
 - **Two nodes believed they were leader at the same time.** Node 2 (term 2) was cut off with one follower. It kept believing it led, because nothing told it otherwise, while the majority side elected node 4 in term 3. The protocol doesn't prevent that belief. It prevents node 2 from *achieving* anything with it, because node 2 can't get a majority to accept its decisions. When the network healed, node 2 saw term 3 and stepped down.
 - **Fixed timeouts deadlock the election.** In this simulation, nodes with identical timeouts become candidates in exactly the same tick, so 100 of 100 clusters never elected anyone. Real networks add small delays that would eventually break the tie, but slowly and unpredictably. Randomized timeouts elected a leader in 179 ms on average.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`SIZE = 4`**: an even number of nodes. The partition now splits them 2 and 2. Who leads during the split?
+   <details><summary>Answer</summary>
+
+   <!-- predict: SIZE = 5 => SIZE = 4 -->
+   ```text
+   during: nodes that believe they lead: node 2 (term 2)
+   after healing: node 2 (term 7)
+   saw a higher term. Each side had 2 of 4 votes: neither could elect anyone.
+   ```
+   Nobody new. A majority of 4 is 3, and neither half has 3, so the side without the old leader keeps starting elections it can never win: its term climbs while it waits. The old leader still *believes* it leads, but it can't reach a majority either, so in a real system none of its writes could commit. A 4-node cluster survives only 1 failure, the same as 3 nodes, and it can split evenly. That's why consensus clusters use odd sizes: 3, 5 or 7.
+   </details>
 
 ## Trade-offs
 

@@ -28,7 +28,9 @@ def builtin_hash_in_new_process(seed: str) -> int:
 
 
 def main() -> None:
-    print("SIMULATION: 10,000 keys spread over 4 cache servers, then a 5th is added")
+    count = len(SERVERS) + 1  # servers once the new one joins
+    print(f"SIMULATION: {len(KEYS):,} keys spread over {len(SERVERS)} cache servers, "
+          "then one more is added")
     print()
 
     print("[1/3] Why not Python's built-in hash()? Same key, two processes:")
@@ -53,16 +55,17 @@ def main() -> None:
     moved = [key for key in KEYS if ring_before[key] != ring_after[key]]
     moved_to_new = sum(ring_after[key] == NEW_SERVER for key in moved)
 
-    print("[2/3] Add a 5th server. How many keys now live somewhere else?")
+    print(f"[2/3] Add server number {count}. How many keys now live somewhere else?")
     print(f"      {'method':<24}{'keys moved':>12}{'share':>9}")
     print(f"      {'hash(key) % N':<24}{naive_moved:>12,}{naive_moved / total:>9.1%}")
     print(f"      {'hash ring, 100 vnodes':<24}{len(moved):>12,}{len(moved) / total:>9.1%}")
-    print(f"      The ideal is 1/5 = 20%. Of the ring's moved keys, {moved_to_new:,} went to the"
-          f" new server")
+    print(f"      The ideal is 1/{count} = {1 / count:.0%}. Of the ring's moved keys, "
+          f"{moved_to_new:,} went to the new server")
     print(f"      and {len(moved) - moved_to_new} moved between old servers.")
     print()
 
-    print("[3/3] Why virtual nodes? Keys per server (5 servers, ideal 2,000 each):")
+    print(f"[3/3] Why virtual nodes? Keys per server ({count} servers, ideal "
+          f"{total // count:,} each):")
     print(f"      {'vnodes/server':<16}{'fewest':>8}{'most':>8}{'most / ideal':>14}")
     worst = {}
     for vnodes in (1, 10, 100, 1000):
@@ -70,7 +73,7 @@ def main() -> None:
         for server in SERVERS + [NEW_SERVER]:
             sized.add_node(server)
         counts = Counter(sized.node_for(key) for key in KEYS)
-        worst[vnodes] = max(counts.values()) / (total / 5)
+        worst[vnodes] = max(counts.values()) / (total / count)
         print(f"      {vnodes:<16}{min(counts.values()):>8,}{max(counts.values()):>8,}"
               f"{worst[vnodes]:>13.2f}x")
     print()

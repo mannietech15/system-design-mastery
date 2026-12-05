@@ -28,7 +28,7 @@ def main() -> None:
     print(f"SIMULATION: {CAPACITY:,} generated keys; disk reads are counted, not performed")
     print()
 
-    print("[1/3] How big is a filter for 20,000 keys?")
+    print(f"[1/3] How big is a filter for {CAPACITY:,} keys?")
     print(f"      {'target error':<14}{'bits/key':>9}{'hashes':>8}{'size':>11}")
     for rate in (0.1, 0.01, 0.001):
         bits, hashes = optimal_size(CAPACITY, rate)
@@ -42,7 +42,7 @@ def main() -> None:
         bloom.add(key)
     missed = sum(key not in bloom for key in PRESENT)
     measured = measured_false_positive_rate(bloom)
-    print(f"[2/3] Add {CAPACITY:,} keys to a {TARGET:.0%} filter, then ask about "
+    print(f"[2/3] Add {CAPACITY:,} keys to a {TARGET * 100:g}% filter, then ask about "
           f"{len(ABSENT):,} keys never added")
     print(f"      false negatives (added keys reported missing): {missed}")
     print(f"      false positives: measured {measured:.2%}, predicted "

@@ -40,8 +40,10 @@ def main() -> None:
     window = SlidingWindowCounter(limit=LIMIT_PER_SECOND, window_seconds=1.0, clock=clock)
     requests = generate_traffic()
 
-    print("SIMULATION: 1 client, 100 requests in 5 s, limit = 10 requests/second")
-    print("[1/3] Traffic: a burst of 30 requests at t=0, then 70 spread over 0.5-5.0 s.")
+    print(f"SIMULATION: 1 client, 100 requests in {DURATION_SECONDS:g} s, "
+          f"limit = {LIMIT_PER_SECOND} requests/second")
+    print("[1/3] Traffic: a burst of 30 requests at t=0, then 70 spread over "
+          f"0.5-{DURATION_SECONDS:.1f} s.")
     print("[2/3] Sending every request through both limiters (same timestamps for both)...")
     print()
 
@@ -75,9 +77,12 @@ def main() -> None:
 
     steady = LIMIT_PER_SECOND * DURATION_SECONDS
     print("[3/3] What the numbers mean:")
-    print(f"  Ceiling over 5 s: token bucket {steady + LIMIT_PER_SECOND:.0f} "
+    print(f"  Ceiling over {DURATION_SECONDS:g} s: token bucket {steady + LIMIT_PER_SECOND:.0f} "
           f"(starts full: {LIMIT_PER_SECOND} burst + {steady:.0f}), sliding window ~{steady:.0f}")
-    print(f"  First rejected request was told: Retry-After {first_retry_after:.2f} s")
+    if first_retry_after is None:
+        print("  The token bucket rejected nothing, so no Retry-After was needed")
+    else:
+        print(f"  First rejected request was told: Retry-After {first_retry_after:.2f} s")
     print()
     print(f"RESULT: the burst of {sent[0]} was cut to {bucket_ok[0]} (bucket) and "
           f"{window_ok[0]} (window).")

@@ -28,6 +28,13 @@ class EncodeTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 encode(*args)
 
+    def test_bounds_rejects_empty_and_names_bad_character(self) -> None:
+        with self.assertRaises(ValueError):
+            bounds("")
+        with self.assertRaises(ValueError) as ctx:
+            bounds("u1a")
+        self.assertIn("'a'", str(ctx.exception))
+
 
 class NeighboursTest(unittest.TestCase):
     def test_eight_distinct_neighbours_of_the_same_length(self) -> None:
@@ -72,6 +79,54 @@ class GeoIndexTest(unittest.TestCase):
         index.add("east", 51.4779, 0.0005)
         self.assertEqual(index.nearby(51.4779, -0.0005, 0.2), {"east"})
         self.assertEqual(index.nearby(51.4779, -0.0005, 0.2, include_neighbours=False), set())
+
+    def test_invalid_precision_is_rejected_at_creation(self) -> None:
+        for bad_precision in (0, -2):
+            with self.assertRaises(ValueError):
+                GeoIndex(bad_precision)
+
+    def test_randomized_nearby_is_exact_within_cell_limit(self) -> None:
+        rng = random.Random(16)
+        index, points = GeoIndex(5), []
+        for n in range(2500):
+            lat = 40.70 + rng.uniform(-0.15, 0.15)
+            lon = -74.00 + rng.uniform(-0.15, 0.15)
+            points.append((str(n), lat, lon))
+            index.add(str(n), lat, lon)
+        # Precision 5 cells around 40.7N are about 4.89 km tall and 3.70 km wide.
+        for _ in range(40):
+            lat = 40.70 + rng.uniform(-0.12, 0.12)
+            lon = -74.00 + rng.uniform(-0.12, 0.12)
+            lat_min, lat_max, lon_min, lon_max = bounds(encode(lat, lon, 5))
+            cell_h = haversine_km(lat_min, lon, lat_max, lon)
+            cell_w = haversine_km(lat_max, lon_min, lat_max, lon_max)
+            radius = rng.uniform(0.2, min(cell_h, cell_w))
+            exact = {n for n, p_lat, p_lon in points
+                     if haversine_km(lat, lon, p_lat, p_lon) <= radius}
+            self.assertEqual(index.nearby(lat, lon, radius), exact)
+
+    def test_radius_beyond_cell_limit_can_miss_points(self) -> None:
+        index = GeoIndex(6)  # cells about 0.61 km tall
+        origin_lat, origin_lon = 48.85, 2.35
+        far_lat = origin_lat + 0.015  # about 1.67 km north, more than two cells away
+        self.assertLess(haversine_km(origin_lat, origin_lon, far_lat, origin_lon), 2.0)
+        index.add("two-cells-away", far_lat, origin_lon)
+        self.assertEqual(index.nearby(origin_lat, origin_lon, 2.0), set())
+
+    def test_nearby_handles_date_line_and_poles(self) -> None:
+        # Across the 180-degree meridian at precision 4 (cells about 20 km x 39 km).
+        dl_index = GeoIndex(4)
+        dl_index.add("west-side", 0.0, -179.99)
+        dl_index.add("east-side", 0.0, 179.99)
+        self.assertEqual(dl_index.nearby(0.0, 179.99, 5.0), {"west-side", "east-side"})
+        self.assertEqual(dl_index.nearby(0.0, -179.99, 5.0), {"west-side", "east-side"})
+
+        # Near the North and South poles where neighbours() must skip latitudes past +/-90.
+        pole_index = GeoIndex(4)
+        pole_index.add("north", 89.95, 10.0)
+        pole_index.add("south", -89.95, -20.0)
+        self.assertEqual(pole_index.nearby(89.96, 10.0, 2.0), {"north"})
+        self.assertEqual(pole_index.nearby(-89.96, -20.0, 2.0), {"south"})
 
 
 if __name__ == "__main__":

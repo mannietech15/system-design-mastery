@@ -81,6 +81,16 @@ class RateLimitTest(unittest.TestCase):
         clock.now += 1.0
         self.assertEqual(service.redirect("alice", code), "https://example.com/a")
 
+    def test_invalid_burst_is_rejected_at_creation(self) -> None:
+        for bad_burst in (0, -3):
+            with self.assertRaises(ValueError):
+                make_service(burst=bad_burst)
+
+    def test_invalid_rate_is_rejected_at_creation(self) -> None:
+        for bad_rate in (0, -1.5):
+            with self.assertRaises(ValueError):
+                make_service(rate=bad_rate)
+
 
 class CacheClusterTest(unittest.TestCase):
     def test_settings_are_checked(self) -> None:

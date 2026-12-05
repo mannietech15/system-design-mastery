@@ -40,7 +40,7 @@ Each node is an LRU cache: a hash map plus a doubly linked list gives O(1) get a
 Never `hash(key) % N`. In the chapter 03 demo, adding a 5th server moved 80% of keys with `% N` and 17% with a hash ring. For a cache, a moved key is a miss that lands on the database, so `% N` turns every scale-up into a database stampede. Use virtual nodes: with 1 point per server, the busiest server got 3.18x its fair share; with 100, 1.17x.
 
 **Membership and failure detection.** ([chapter 15](../15-gossip-protocol/))
-Nodes gossip heartbeats, and clients learn the ring from them. Tune the timeout: in the chapter 15 demo, a short timeout noticed a crash after 1 round but wrongly suspected 2,429 healthy pairs.
+Nodes gossip heartbeats, and clients learn the ring from them. Tune the timeout: in the chapter 15 demo, a short timeout noticed a crash after 1 round but wrongly suspected 2,447 healthy pairs.
 
 **Replicas drifting apart.** ([chapter 17](../17-merkle-trees/))
 With 2 copies per key, replicas diverge after failures. Merkle trees find the differences cheaply: 47 hash comparisons found 3 bad keys among 100,000 in the chapter 17 demo.

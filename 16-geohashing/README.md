@@ -24,11 +24,11 @@ Ordinary database indexes are good at one-dimensional things: numbers, strings, 
 
 All in [geohash.py](geohash.py):
 
-- [`encode`](geohash.py#L30-L50): the halving loop. Bits alternate longitude, latitude, longitude, ..., and every 5 bits become one base32 character. A test checks the widely used reference value `u4pruydqqvj` for (57.64911, 10.40744).
-- [`bounds`](geohash.py#L53-L66): the reverse, from geohash to its rectangle.
-- [`neighbours`](geohash.py#L69-L82): steps one cell-width from the centre in all 8 directions and re-encodes. It wraps around the date line and skips steps past a pole.
-- [`haversine_km`](geohash.py#L85-L90): the real distance along the Earth's surface, used to filter candidates exactly.
-- [`GeoIndex.nearby`](geohash.py#L102-L110): cell plus neighbours, then the exact filter. `include_neighbours=False` exists to demonstrate the bug.
+- [`encode`](geohash\.py#L30-L50): the halving loop. Bits alternate longitude, latitude, longitude, ..., and every 5 bits become one base32 character. A test checks the widely used reference value `u4pruydqqvj` for (57.64911, 10.40744).
+- [`bounds`](geohash\.py#L53-L71): the reverse, from geohash to its rectangle.
+- [`neighbours`](geohash\.py#L74-L87): steps one cell-width from the centre in all 8 directions and re-encodes. It wraps around the date line and skips steps past a pole.
+- [`haversine_km`](geohash\.py#L90-L95): the real distance along the Earth's surface, used to filter candidates exactly.
+- [`GeoIndex.nearby`](geohash\.py#L109-L117): cell plus neighbours, then the exact filter. `include_neighbours=False` exists to demonstrate the bug.
 
 ## Run it
 
@@ -74,6 +74,31 @@ What it shows:
 - **Cells aren't square, and they shrink towards the poles.** At London's latitude a 5-character cell is 3.04 km wide and 4.89 km tall. Lines of longitude get closer together away from the equator: 4.89 × cos(51.5°) is about 3.04. Pick precision for the latitudes you serve.
 - **The edge problem is huge, not rare.** Skipping the neighbours missed 52% of real results, because with a 0.5 km radius and cells about 0.7 km across, most search circles cross a cell edge.
 - **The 9-cell search was exact,** identical to checking all 50,000 shops, while distance-checking only 454 per search.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`PRECISION = 5`**: one character shorter, so each cell is about 3 km x 5 km. Still correct? How many shops does each search check?
+   <details><summary>Answer</summary>
+
+   <!-- predict: PRECISION = 6 => PRECISION = 5 -->
+   ```text
+   geohash cell + 8 neighbours                         12,157     exact
+   ```
+   Still exact, because a 3 km cell is far wider than the 0.5 km radius. But each search now checks 12,157 shops instead of 454: the 9 cells cover about 9 x 15 square km instead of 9 x 0.5. Too coarse is correct but slow.
+   </details>
+
+2. **`PRECISION = 7`**: one character longer, cells about 100 m across. Faster?
+   <details><summary>Answer</summary>
+
+   <!-- predict: PRECISION = 6 => PRECISION = 7 -->
+   ```text
+   geohash cell + 8 neighbours                             14  20 wrong
+   RESULT: searching 9 cells checked 14 shops instead of 50,000, but 20 of 20 searches
+   ```
+   Much faster and completely wrong. A 0.5 km circle reaches far past a 100 m cell's 8 neighbours, so every search missed shops. Too fine is fast but wrong. The right length is the longest one whose cells are still at least the radius across; for 0.5 km at London's latitude, that's 6. Real systems pick the length per query from the radius.
+   </details>
 
 ## Trade-offs
 

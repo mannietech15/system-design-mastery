@@ -26,7 +26,7 @@ The fix has four parts:
 3. **Check on every request, in one place.** Every endpoint loads documents through one checked function. A new endpoint can't forget the check without visibly going around it. That includes list and search endpoints, which must filter by the same policy.
 4. **Check the company first.** In a system shared by many customers, each customer is a **tenant**. Tenant isolation is the first rule, so no later rule (not even "admin") can cross it.
 
-**404, not 403.** When a user may not see a document, the API can say **403 Forbidden** or pretend it doesn't exist with **404 Not Found**. A 403 confirms that the ID is real, which tells a scanner exactly which IDs to try later. Answering 404 for both makes a forbidden document indistinguishable from a missing one.
+**404, not 403.** When a user may not see a document, the API can say **403 Forbidden** or pretend it doesn't exist with **404 Not Found**. A 403 confirms that the ID is real, which tells a scanner exactly which IDs to try later. Answering 404 for both makes a forbidden document indistinguishable from a missing one. Once a user can already read a document, its existence is no longer secret, so refusing an edit, delete or share answers **403 Forbidden** instead.
 
 **What about random IDs?** [Chapter 05](../05-url-shortener/) showed that random codes can't be found by guessing. They help here too, but they *hide* documents, they don't *protect* them. IDs end up in shared links, emails, screenshots and logs, and anyone holding one can still use it. This chapter's API takes its IDs from chapter 05's generators, so the demo can show both.
 
@@ -35,7 +35,7 @@ The fix has four parts:
 All in [authorization.py](authorization.py):
 
 - [`is_allowed`](authorization.py#L48-L61) is the whole policy: tenant check first ([line 54](authorization.py#L54)), then one rule per "yes", then deny by default ([line 61](authorization.py#L61)). An unknown action raises an error instead of quietly becoming a yes or a no.
-- [`_load`](authorization.py#L81-L92) is the only way endpoints reach a document. It checks the policy and, by default, raises the same `NotFound` with the same message for "missing" and "not yours".
+- [`_load`](authorization.py#L81-L92) is the only way endpoints reach a document. It checks the policy and, by default, raises the same `NotFound` with the same message for "missing" and "not yours". The one exception ([line 88](authorization.py#L88)): a user who may already read the document gets `Forbidden`, because its existence is no secret to them.
 - [`share`](authorization.py#L109-L115) checks the *target* too: an owner may not share a company document with someone outside the company.
 - [`list_readable`](authorization.py#L117-L122) filters by the same policy, because a list endpoint is an endpoint.
 - [`DocumentAPI(check=False)`](authorization.py#L72-L79) is the bug: login only. The demo runs both versions on identical data.
@@ -86,6 +86,30 @@ What to notice:
 - **Part 2: random IDs hide documents, they don't protect them.** 10,000 guesses at random IDs found 0 documents, as in chapter 05. But all 25 IDs that leaked through links, emails and logs worked, 25 of 25. If the check is missing, anyone holding an ID can use it.
 - **Part 3 is the fix.** With the policy checked on every request, trying all 3,000 real IDs read 0 documents that weren't theirs. The 10 they own and the 3 shared with them still work: authorization should refuse the wrong people, not everyone.
 - **Part 4: what the refusal says matters.** Answering 403 told the attacker that 1,987 of their probes were real IDs. Answering 404 made those documents look like the 2,000 made-up IDs, so the probes revealed 0.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`CODE_LENGTH = 3`**: random IDs of 3 characters instead of 7. How many documents do 10,000 guesses read now?
+   <details><summary>Answer</summary>
+
+   <!-- predict: CODE_LENGTH = 7 => CODE_LENGTH = 3 -->
+   ```text
+   10,000 guessed IDs: read 122 documents
+   ```
+   122. There are only 62^3 = 238,328 possible IDs and 3,000 of them are real, so about 1 guess in 79 hits a document: 10,000 x 3,000 / 238,328 is about 126 expected. At 7 characters, 62^7 is about 3.5 trillion, and the same 10,000 guesses expect about 0.000009 hits. Random IDs make guessing hopeless only when the space is huge, and they never stop a leaked ID: still 25 of 25.
+   </details>
+
+2. **`CODE_LENGTH = 4`**: 4 characters. Safe enough?
+   <details><summary>Answer</summary>
+
+   <!-- predict: CODE_LENGTH = 7 => CODE_LENGTH = 4 -->
+   ```text
+   10,000 guessed IDs: read 2 documents
+   ```
+   2 documents, close to the 2.03 the arithmetic predicts. Small, but an attacker doesn't stop at 10,000 guesses: a script makes millions a day. Every extra character multiplies the space by 62. Even so, the ID length is not the defence; the check in part 3 is, which reads 0 whatever the IDs look like.
+   </details>
 
 ## Trade-offs
 

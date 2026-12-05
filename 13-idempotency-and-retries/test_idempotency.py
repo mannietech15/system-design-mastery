@@ -38,6 +38,18 @@ class BackoffTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 backoff_delays(*args, jitter=False, rng=random.Random(1))
 
+    def test_long_schedule_caps_without_overflow(self) -> None:
+        jittered = backoff_delays(2000, 0.1, 10, True, random.Random(1))
+        self.assertEqual(len(jittered), 2000)
+        for delay in jittered:
+            self.assertGreaterEqual(delay, 0)
+            self.assertLessEqual(delay, 10)
+
+        deterministic = backoff_delays(2000, 0.1, 10, False, random.Random(1))
+        self.assertEqual(len(deterministic), 2000)
+        self.assertTrue(all(delay <= 10 for delay in deterministic))
+        self.assertEqual(deterministic[-1], 10)
+
 
 class IdempotencyStoreTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -92,6 +104,18 @@ class IdempotencyStoreTest(unittest.TestCase):
         self.clock.now = 100
         self.store.handle("k", {}, self.charge)  # forgotten: runs again
         self.assertEqual(self.calls, 2)
+
+    def test_an_interrupted_operation_releases_its_key(self) -> None:
+        # Regression test: only Exception released the key, so an interrupt (a BaseException)
+        # left it "in progress" forever, and _expire_old never removes unfinished entries.
+        store = IdempotencyStore(ttl_seconds=60, clock=lambda: 0.0)
+
+        def interrupted() -> str:
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            store.handle("k1", {"amount": 5}, interrupted)
+        self.assertEqual(store.handle("k1", {"amount": 5}, lambda: "charged"), "charged")
 
     def test_empty_key_and_bad_ttl_raise(self) -> None:
         with self.assertRaises(ValueError):

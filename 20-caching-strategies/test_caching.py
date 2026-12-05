@@ -107,6 +107,16 @@ class StampedeTest(unittest.TestCase):
         result = simulate_hot_key([1.0, 2.0, 3.0], 10.0, 0.2, "naive", random.Random(1))
         self.assertEqual((result.db_loads, result.waited), (0, 0))
 
+    def test_nonpositive_recompute_raises(self) -> None:
+        for recompute in (0.0, -1.0):
+            with self.subTest(recompute=recompute), self.assertRaises(ValueError):
+                simulate_hot_key([], 10.0, recompute, "xfetch", random.Random(1))
+
+    def test_nonpositive_beta_raises(self) -> None:
+        for beta in (0.0, -1.0):
+            with self.subTest(beta=beta), self.assertRaises(ValueError):
+                simulate_hot_key([], 10.0, 1.0, "xfetch", random.Random(1), beta=beta)
+
     def test_unknown_mode_raises(self) -> None:
         with self.assertRaises(ValueError):
             simulate_hot_key([], 1.0, 0.1, "magic", random.Random(1))

@@ -2,6 +2,8 @@
 
 > "Design a one-to-one and small-group chat app, like WhatsApp or Messenger."
 
+Want to see the core of this design run? [Design 02: chat app](../designs/02-chat-app/) puts ordering, retries and delivery under clock drift, packet loss and crashing phones, and shows why the conversation log, not the delivery queue, is the source of truth.
+
 ## 1. Clarify (5 min)
 
 - **Features?** *1:1 and group chats (up to 100 members), online presence, delivery receipts, history on every device.*

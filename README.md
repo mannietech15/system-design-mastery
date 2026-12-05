@@ -4,13 +4,13 @@
 
 **Most system design resources tell you how things work. This one lets you run them.**
 
-25 core system design concepts, each as roughly 150 lines of readable Python that you run with one command, and that **shows you the idea working**: the double charge an idempotency key prevents, the 80% of keys that move when you add a server to `hash % N`, the committed write a Raft cluster refuses to lose. Each chapter then tells you what real systems do differently, and what interviewers will ask you about it.
+26 core system design concepts, each as roughly 150 lines of readable Python that you run with one command, and that **shows you the idea working**: the double charge an idempotency key prevents, the 80% of keys that move when you add a server to `hash % N`, the committed write a Raft cluster refuses to lose. Each chapter then tells you what real systems do differently, and what interviewers will ask you about it.
 
 - **Runnable, not just readable.** `python demo.py` prints the concept happening. No frameworks, no `pip install`: Python 3.11+ standard library only.
 - **Every number is real.** CI checks each README's output against a fresh run on Linux and Windows on every push, and on macOS daily. Nothing is typed by hand.
-- **Built for interviews.** 200 interview questions (8 per chapter), each with an answer hint and the follow-up you'll likely get next, plus 10 full mock interviews, a 100-question terminal quiz, a [4-week study plan](STUDY_PLAN.md) and the questions as [Anki flashcards](STUDY_PLAN.md#flashcards).
+- **Built for interviews.** 208 interview questions (8 per chapter), each with an answer hint and the follow-up you'll likely get next, plus 11 full mock interviews, a 104-question terminal quiz, a [4-week study plan](STUDY_PLAN.md) and the questions as [Anki flashcards](STUDY_PLAN.md#flashcards).
 - **Sourced.** Every claim about Redis, Stripe, Cassandra, AWS, Raft and the rest links to a primary source: official docs, the original paper, or the engineering blog.
-- **Tested.** 304 unit tests, including property tests ("a hash ring only moves keys to the new node") and chaos tests ("no two Raft nodes ever apply different commands").
+- **Tested.** 390 unit tests, including property tests ("a hash ring only moves keys to the new node") and chaos tests ("no two Raft nodes ever apply different commands").
 
 ## Start in 30 seconds
 
@@ -30,6 +30,8 @@ No Python on this machine? Open the repo in your browser instead, with Python re
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/mannietech15/system-design-mastery)
 
 Then run `cd 03-consistent-hashing && python demo.py` in its terminal.
+
+**Have an hour?** [START_HERE.md](START_HERE.md) is a guided first hour: four demos, and a question to answer before each one, so you find out what you actually expected.
 
 ## The chapters
 
@@ -83,11 +85,17 @@ Then run `cd 03-consistent-hashing && python demo.py` in its terminal.
 |---|---|---|
 | 25 | [Authorization](25-authorization/) | Checking only the login lets one employee read 2,987 other people's documents; random IDs hide them until IDs leak (25 of 25 read); checking every request: 0. Answering 403 reveals 1,987 real IDs, 404 reveals 0 |
 
+### Part 6 · Planning
+
+| # | Chapter | What the demo proves |
+|---|---|---|
+| 26 | [Capacity Estimation](26-capacity-estimation/) | Rounding every input to one digit changes no estimate by more than 22%; Little's Law predicts 154.2 requests in flight and the simulation measures 154.3; one worker at 95% busy takes 16x its work time, at 50% 2x |
+
 ## Ace the interview: classic prompts and the chapters that answer them
 
 Each prompt has a **full 45-minute mock interview** in [`interviews/`](interviews/): clarifying questions, estimates, API, architecture, deep dives that cite the chapter demos, follow-ups, and the red flags interviewers notice.
 
-**Then run the whole design, not just its parts.** [Design 01: URL shortener](designs/01-url-shortener/) imports chapters 01, 02, 03 and 05 and wires them into one service. Its demo sends 100,000 redirects through it (85% never reach the database), adds a cache server mid-traffic (database reads rise 51% with a hash ring and 179% with `hash % N`), and lets a scraper guess 10,000 codes (it finds 0, and the rate limiter lets only 69 reach the database). More designs are coming; see [`designs/`](designs/).
+**Then run the whole design, not just its parts.** [Design 01: URL shortener](designs/01-url-shortener/) imports chapters 01, 02, 03 and 05 and wires them into one service. Its demo sends 100,000 redirects through it (85% never reach the database), adds a cache server mid-traffic (database reads rise 51% with a hash ring and 179% with `hash % N`), and lets a scraper guess 10,000 codes (it finds 0, and the rate limiter lets only 69 reach the database). [Design 02: chat app](designs/02-chat-app/) runs the three traps of a chat app: server clocks 80 ms apart put 11.6% of replies above their question (sequence numbers: 0), retries on a lossy network store 495 duplicates without a `client_message_id` (0 with one), and 100 crash-prone phones still show every message once, in order. [Design 03: payment system](designs/03-payment-system/) charges 2,000 orders through lost replies and crashing workers: 525 orders are charged more than once without idempotency keys, 188 with keys at the API alone, and 0 when the same key goes all the way to the card provider. Calling a provider timeout a failure charges 93 customers for failed orders, and nightly reconciliation finds and refunds every extra charge. [Design 04: news feed](designs/04-news-feed/) runs the same traffic through push, pull and a hybrid: pushing every post to every follower falls 158 s behind because of a few celebrities, pulling reads 25.5 post lists per timeline, and the hybrid has no lag with 10% of push's writes and 49% of pull's reads. All three show 10,000 of 10,000 users the same timeline. More designs are coming; see [`designs/`](designs/).
 
 | When the interviewer says... | Read | What you'll be able to discuss |
 |---|---|---|
@@ -101,6 +109,7 @@ Each prompt has a **full 45-minute mock interview** in [`interviews/`](interview
 | ["Design a job scheduler"](interviews/08-job-scheduler.md) | 09, 10, 06, 13 | Leases and fencing so a job runs once, electing the scheduler, queues for the work |
 | ["Design a config or coordination service"](interviews/09-coordination-service.md) | 10, 18, 09, 11, 19 | Terms and majorities, log replication, odd cluster sizes, leases built on consensus, why async replication isn't enough |
 | ["Design a chat or messaging app"](interviews/10-chat-app.md) | 06, 04, 12, 13, 19, 21, 22 | Per-conversation ordering, connection balancing, sharding by user, duplicate-safe delivery, read-your-writes, media on a CDN, history search |
+| ["Design a news feed"](interviews/11-news-feed.md) (Twitter, Instagram) | 06, 02, 12, 03, 20, 21, 26 | Push vs. pull vs. hybrid fan-out, the celebrity problem, timelines as a cache of post IDs, caching only active users, sharding by user, hot post lists, sizing the fan-out workers |
 
 ## Test yourself
 
@@ -109,11 +118,11 @@ python quiz.py        # 10 random questions across all chapters
 python quiz.py 03     # every question for one chapter
 ```
 
-A 100-question multiple-choice quiz (4 per chapter, separate from the 200 interview questions), each with an explanation and the chapter to reread if you miss it. Every chapter also has two hands-on challenges: build the feature, then run `python challenges.py` to check it.
+A 104-question multiple-choice quiz (4 per chapter, separate from the 208 interview questions), each with an explanation and the chapter to reread if you miss it. Every chapter also has two hands-on challenges: build the feature, then run `python challenges.py` to check it.
 
 ## Night-before cheat sheet
 
-[CHEATSHEET.md](CHEATSHEET.md) puts all 25 chapters on one page: the idea, the trade-off, the number to remember from each demo, and the interview question it answers.
+[CHEATSHEET.md](CHEATSHEET.md) puts all 26 chapters on one page: the idea, the trade-off, the number to remember from each demo, and the interview question it answers.
 
 ## What's inside every chapter
 
@@ -130,7 +139,7 @@ A 100-question multiple-choice quiz (4 per chapter, separate from the 200 interv
 
 ## How to study
 
-**Have a month? Follow the [4-week study plan](STUDY_PLAN.md):** one chapter a day, a mock interview every week, checkboxes to tick in your fork, and all 200 interview questions as an [Anki flashcard deck](STUDY_PLAN.md#flashcards).
+**Have a month? Follow the [4-week study plan](STUDY_PLAN.md):** one chapter a day, a mock interview every week, checkboxes to tick in your fork, and all 208 interview questions as an [Anki flashcard deck](STUDY_PLAN.md#flashcards).
 
 Shorter routes:
 
@@ -139,6 +148,7 @@ Shorter routes:
 - **Distributed systems deep dive:** 09, 10, 15, 17, 18, after 03 and 11.
 - **Data at scale:** 19, 20, 21, 22, 23, then 24 to see where a request's time goes.
 - **Security:** 05, then 25: why unguessable IDs aren't the same as access control.
+- **Before any mock interview:** 26, to size the system in the first five minutes and say why you plan for 70% busy.
 
 The best way to learn any chapter: change one constant in `demo.py`, predict the new output, then run it.
 
@@ -150,14 +160,20 @@ Questions, ideas or something you built on a chapter? Start a thread in [Discuss
 
 ## Contributors
 
-<p align="center">
+<p align="left">
   <a href="https://github.com/mannietech15"><img src="assets/contributors/mannietech15.svg" width="136" alt="Manasseh"></a>
   <a href="https://github.com/Codre01"><img src="assets/contributors/Codre01.svg" width="136" alt="Olaoye Paul Kolade"></a>
   <a href="https://github.com/techkayacodes"><img src="assets/contributors/techkayacodes.svg" width="136" alt="Kemal Codes"></a>
   <a href="https://github.com/ywxy12138"><img src="assets/contributors/ywxy12138.svg" width="136" alt="Ziheng Wang"></a>
   <a href="https://github.com/jamesyshd19-cmyk"><img src="assets/contributors/jamesyshd19-cmyk.svg" width="136" alt="James Yoshida"></a>
   <a href="https://github.com/cloudgpuapp"><img src="assets/contributors/cloudgpuapp.svg" width="136" alt="CloudGPU"></a>
+  <a href="https://github.com/iyazici00"><img src="assets/contributors/iyazici00.svg" width="136" alt="isodev"></a>
+  <a href="https://github.com/omkar31official-stack"><img src="assets/contributors/omkar31official-stack.svg" width="136" alt="Omkar Thakarkar"></a>
+  <a href="https://github.com/MMH5429"><img src="assets/contributors/MMH5429.svg" width="136" alt="MMH5429"></a>
+  <a href="https://github.com/Tejaa11"><img src="assets/contributors/Tejaa11.svg" width="136" alt="Tejas Dadhich"></a>
 </p>
+
+If this repo helped a concept click, a star helps the next learner find it.
 
 ## License
 

@@ -81,6 +81,33 @@ What to notice:
 - **Allowed lateness fixes what waiting can't.** Accepting taps up to 15 minutes late made every final count exact, without delaying the first result beyond 5 seconds. The price is visible: thousands of corrections published, and far more minutes held in memory at once.
 - **The missed column for "no lateness" equals the corrections for 900 s.** Every tap the first results missed came back later as a correction.
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`OFFLINE, OFFLINE_DELAY = 0.0, (120, 900)`**: no phone ever goes offline; taps are only slow (up to 40 s). How long must you wait now?
+   <details><summary>Answer</summary>
+
+   <!-- predict: OFFLINE, OFFLINE_DELAY = 0.03, (120, 900) => OFFLINE, OFFLINE_DELAY = 0.0, (120, 900) -->
+   ```text
+   30 s                 99.75%            30.5 s       80
+   120 s                100.00%           120.6 s        0
+   120 s                100.00%        1,346        0                  4
+   ```
+   A 120 s wait now gets every count right the first time, and 30 s gets 99.75%. When you know the worst delay, a watermark that waits that long is enough. Allowed lateness exists for the delays you *can't* bound, like a phone on a 10-hour flight.
+   </details>
+
+2. **`OFFLINE_DELAY = (120, 1800)`**: offline phones now upload up to 30 minutes late. Is 15 minutes of allowed lateness still enough?
+   <details><summary>Answer</summary>
+
+   <!-- predict: OFFLINE, OFFLINE_DELAY = 0.03, (120, 900) => OFFLINE, OFFLINE_DELAY = 0.03, (120, 1800) -->
+   ```text
+   900 s                 99.26%        1,837      235                 17
+   made every count closer, by publishing corrections and keeping more minutes in memory.
+   ```
+   No: 235 taps arrive after their minute has been closed for good, and are dropped. Allowed lateness is a promise about how late data can be; break the promise and the counts are wrong without any error. Production systems send those drops to a side output so they're counted somewhere, or reprocess the day in a batch job.
+   </details>
+
 ## Trade-offs
 
 | Choice | Gain | Cost |

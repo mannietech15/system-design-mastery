@@ -11,6 +11,7 @@ from url_shortener import ALPHABET, RandomCodes, SequentialCodes, encode_base62
 ORGS = ("acme", "globex", "initech")
 USERS_PER_ORG, DOCS_PER_USER = 100, 10
 GUESSES, LEAKED, PROBES = 10_000, 25, 2_000
+CODE_LENGTH = 7  # characters in a random document ID
 
 
 @dataclass
@@ -68,20 +69,22 @@ def attack(world: World, doc_ids: list[str]) -> tuple[list[str], int, int]:
 
 
 def main() -> None:
-    print("SIMULATION: an in-memory document API, 3 companies, 300 users, 3,000 documents.")
+    users, docs = len(ORGS) * USERS_PER_ORG, len(ORGS) * USERS_PER_ORG * DOCS_PER_USER
+    print(f"SIMULATION: an in-memory document API, {len(ORGS)} companies, {users:,} users, "
+          f"{docs:,} documents.")
     print("            The attacker is an ordinary employee with a valid login.\n")
     rng = random.Random(7)
-    guesses = ["".join(rng.choices(ALPHABET, k=7)) for _ in range(GUESSES)]
+    guesses = ["".join(rng.choices(ALPHABET, k=CODE_LENGTH)) for _ in range(GUESSES)]
 
     naive = build(DocumentAPI(SequentialCodes(), check=False))
-    counting = [encode_base62(n) for n in range(1, 4_001)]  # their own IDs show the pattern
+    counting = [encode_base62(n) for n in range(1, docs + 1_001)]  # their own IDs show the pattern
     by_counting, _, _ = attack(naive, counting)  # missing IDs simply answer 404
     companies = {naive.owner_of[doc_id].org for doc_id in by_counting}
     print("[1/4] Only the login is checked. IDs are sequential, so the attacker counts upward:")
     print(f"      read {len(by_counting):,} documents belonging to other people, "
           f"in {len(companies)} of {len(ORGS)} companies\n")
 
-    hidden = build(DocumentAPI(RandomCodes(7, random.Random(1)), check=False))
+    hidden = build(DocumentAPI(RandomCodes(CODE_LENGTH, random.Random(1)), check=False))
     # A leak only counts if the attacker had no right to the document: skip their own and
     # the ones shared with them, whatever the seed picks.
     others = [i for i in hidden.ids if hidden.owner_of[i] != hidden.attacker
@@ -89,12 +92,12 @@ def main() -> None:
     leaked = rng.sample(others, LEAKED)
     guessed, *_ = attack(hidden, guesses)
     via_leaks, *_ = attack(hidden, leaked)
-    print("[2/4] Only the login is checked. IDs are random, 7 characters:")
+    print(f"[2/4] Only the login is checked. IDs are random, {CODE_LENGTH} characters:")
     print(f"      {GUESSES:,} guessed IDs: read {len(guessed)} documents")
     print(f"      {LEAKED} IDs seen in shared links, emails and logs: read {len(via_leaks)} of "
           f"{LEAKED}\n")
 
-    secure = build(DocumentAPI(RandomCodes(7, random.Random(1))))
+    secure = build(DocumentAPI(RandomCodes(CODE_LENGTH, random.Random(1))))
     stolen, _, refused = attack(secure, secure.ids)
     allowed = len(secure.api.list_readable(secure.attacker))
     print("[3/4] Every request is checked against the policy, deny by default.")
@@ -103,7 +106,7 @@ def main() -> None:
     print(f"      Refused {refused:,}; still readable: their {DOCS_PER_USER} own and "
           f"{allowed - DOCS_PER_USER} shared with them\n")
 
-    loud = build(DocumentAPI(RandomCodes(7, random.Random(1)), hide_existence=False))
+    loud = build(DocumentAPI(RandomCodes(CODE_LENGTH, random.Random(1)), hide_existence=False))
     probes = loud.ids[:PROBES] + guesses[:PROBES]  # real IDs and made-up ones, mixed
     _, loud_403, loud_404 = attack(loud, probes)
     _, quiet_403, quiet_404 = attack(secure, secure.ids[:PROBES] + guesses[:PROBES])

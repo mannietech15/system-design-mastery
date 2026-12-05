@@ -13,6 +13,9 @@ from pathlib import Path
 
 from write_ahead_log import CorruptLogError, KeyValueStore, WriteAheadLog
 
+DAMAGED_BYTE = 30  # part 2: which byte of the log a bad disk flips (30 is inside record 1)
+WRITES, KEYS = 2_000, 50  # part 3: many writes to few keys, so the log outgrows the data
+
 
 def crash(store: KeyValueStore) -> None:
     """Simulate a crash: the process dies; nothing in memory survives. (We close the file
@@ -55,26 +58,35 @@ def main() -> None:
         crash(store)
         total = len(WriteAheadLog.read_valid(wal)[0])
         raw = bytearray(wal.read_bytes())
-        raw[30] ^= 0xFF  # one damaged byte inside the first record's data
+        raw[DAMAGED_BYTE] ^= 0xFF  # one damaged byte
         wal.write_bytes(bytes(raw))
         try:
-            KeyValueStore(directory)
-            outcome = "started"
+            damaged = KeyValueStore(directory)
+            kept = damaged.replayed
+            damaged.close()
         except CorruptLogError:
-            outcome = "refused to start"
-        print(f"      Separately: flip one byte inside record 1 of {total}. That's not a torn "
-              "write:")
-        print(f"      there are good records after it. The store {outcome}, and the log is "
-              f"still {wal.stat().st_size:,} bytes:")
-        print(f"      nothing was deleted. (Cutting at the damage would have thrown away "
-              f"{total - 1} good records.)")
+            kept = None
+        if kept is None:
+            print(f"      Separately: flip one byte inside record 1 of {total}. That's not a torn "
+                  "write:")
+            print("      there are good records after it. The store refused to start, and the log "
+                  f"is still {wal.stat().st_size:,} bytes:")
+            print(f"      nothing was deleted. (Cutting at the damage would have thrown away "
+                  f"{total - 1} good records.)")
+        else:
+            where = "the last byte" if DAMAGED_BYTE == -1 else f"byte {DAMAGED_BYTE}"
+            print(f"      Separately: flip {where} of the log. The damage reaches the end, so "
+                  "it looks")
+            print(f"      exactly like a torn write: the store started with {kept} of {total} "
+                  "records, and the last")
+            print("      record was cut off.")
         print()
 
         fresh = Path(folder) / "fresh"
         fresh.mkdir()
-        store = KeyValueStore(fresh, sync=False)  # skip fsync: 2,000 syncs would be slow
-        for n in range(2000):
-            store.set(f"counter:{n % 50}", str(n))  # 2,000 writes to only 50 keys
+        store = KeyValueStore(fresh, sync=False)  # skip fsync: thousands of syncs are slow
+        for n in range(WRITES):
+            store.set(f"counter:{n % KEYS}", str(n))
         log_bytes = (fresh / "wal.log").stat().st_size
         crash(store)
         before = KeyValueStore(fresh, sync=False)
@@ -83,18 +95,23 @@ def main() -> None:
         snapshot_bytes = (fresh / "snapshot.json").stat().st_size
         crash(before)
         after = KeyValueStore(fresh, sync=False)
-        print("[3/3] 2,000 writes to 50 keys. Recovery time grows with the log, not the data:")
+        print(f"[3/3] {WRITES:,} writes to {KEYS:,} keys. Recovery time grows with the log, "
+              "not the data:")
         print(f"      before checkpoint: log {log_bytes:,} bytes, recovery replays "
               f"{replay_before:,} records")
         print(f"      after checkpoint:  snapshot {snapshot_bytes:,} bytes, recovery replays "
-              f"{after.replayed} records, {len(after.data)} keys")
+              f"{after.replayed} records, {len(after.data):,} keys")
         after.close()
     print()
-    print("RESULT: every acknowledged write survived the crashes; the half-written record was")
-    print("        cut off, damage mid-log stopped recovery instead of deleting data; and a")
+    if kept is None:
+        print("RESULT: every acknowledged write survived the crashes; the half-written record "
+              "was")
+        print("        cut off, damage mid-log stopped recovery instead of deleting data; and a")
+    else:
+        print("RESULT: the crashes lost nothing acknowledged, but the damaged last record looked")
+        print("        like a torn write and was cut off: user:6, acknowledged, is gone; and a")
     print(f"        checkpoint cut recovery from {replay_before:,} replayed records to "
           f"{after.replayed}.")
-
 
 if __name__ == "__main__":
     main()

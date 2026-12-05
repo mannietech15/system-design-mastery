@@ -83,6 +83,15 @@ class ShardedTableTest(unittest.TestCase):
         with self.assertRaises(KeyError):
             table.insert("x", {"id": "x"})
 
+    def test_a_duplicate_primary_key_is_rejected_even_on_another_shard(self) -> None:
+        # Regression test: re-inserting with a changed shard key used to keep both copies.
+        table = ShardedTable(RangePartitioner(["m"]), "city")
+        table.insert("u1", {"city": "berlin", "name": "ann"})
+        with self.assertRaises(ValueError):
+            table.insert("u1", {"city": "paris", "name": "ann"})
+        self.assertEqual(table.find_by_other_column("name", "ann"), ([{"city": "berlin",
+                                                                       "name": "ann"}], 2))
+
 
 if __name__ == "__main__":
     unittest.main()

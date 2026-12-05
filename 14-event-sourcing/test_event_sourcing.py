@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from event_sourcing import Account, ConcurrencyError, EventStore, SnapshotStore
+from event_sourcing import (ACCOUNT_KINDS, Account, ConcurrencyError, Event, EventStore,
+                            SnapshotStore)
 
 
 def opened_with(store: EventStore, stream: str, *deposits: int) -> Account:
@@ -36,6 +37,30 @@ class EventStoreTest(unittest.TestCase):
     def test_unknown_streams_are_empty(self) -> None:
         self.assertEqual(EventStore().read("nope"), [])
 
+    def test_an_event_no_reader_can_replay_is_refused_before_it_is_stored(self) -> None:
+        # Regression for #40: a typo'd kind was stored for good, and the account could never
+        # be loaded again. A negative amount turned a deposit into an unchecked withdrawal.
+        store = EventStore()
+        store.append("a", "Opened", 0, expected_version=0)
+        for kind, amount in (("Deposit", 50), ("Deposited", -50)):
+            with self.subTest(kind=kind, amount=amount), self.assertRaises(ValueError):
+                store.append("a", kind, amount, expected_version=1)
+        self.assertEqual(len(store.read("a")), 1)  # nothing was stored
+        self.assertEqual(Account.load(store, "a").balance, 0)  # and it still loads
+
+    def test_a_store_accepts_the_kinds_it_is_given(self) -> None:
+        store = EventStore(kinds=("Requested", "Succeeded"))
+        self.assertEqual(store.append("p", "Requested", 100, expected_version=0).version, 1)
+        with self.assertRaises(ValueError):
+            store.append("p", "Deposited", 100, expected_version=1)
+
+    def test_account_replays_exactly_the_kinds_the_store_accepts(self) -> None:
+        # The two lists must never disagree, or the store would accept an unreplayable event.
+        for kind in ACCOUNT_KINDS:
+            Account().apply(Event("a", 1, kind, 1))
+        with self.assertRaises(ValueError):
+            Account().apply(Event("a", 1, "Stolen", 1))
+
 
 class AccountTest(unittest.TestCase):
     def test_state_is_the_fold_of_the_events(self) -> None:
@@ -44,6 +69,16 @@ class AccountTest(unittest.TestCase):
         account.withdraw(store, "a", 30)
         reloaded = Account.load(store, "a")
         self.assertEqual((reloaded.balance, reloaded.version, reloaded.is_open), (120, 4, True))
+
+    def test_an_unknown_event_kind_stops_the_replay(self) -> None:
+        # Skipping it would give a wrong state that looks right; failing loudly is the only safe
+        # choice for history you can't change. Here a newer version of the app, which knows
+        # "Refunded", wrote the event, and this older code reads it.
+        store = EventStore(kinds=ACCOUNT_KINDS + ("Refunded",))
+        store.append("acct", "Opened", 0, expected_version=0)
+        store.append("acct", "Refunded", 10, expected_version=1)
+        with self.assertRaises(ValueError):
+            Account.load(store, "acct")
 
     def test_time_travel_stops_at_a_version(self) -> None:
         store = EventStore()

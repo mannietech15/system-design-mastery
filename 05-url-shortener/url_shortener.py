@@ -19,6 +19,7 @@ from __future__ import annotations
 import random
 import string
 import sys
+from collections.abc import Collection
 from pathlib import Path
 from typing import Protocol
 
@@ -54,7 +55,7 @@ def decode_base62(code: str) -> int:
 
 
 class CodeStrategy(Protocol):
-    def next_code(self, taken: dict[str, str]) -> str: ...
+    def next_code(self, taken: Collection[str]) -> str: ...
 
 
 class SequentialCodes:
@@ -63,7 +64,7 @@ class SequentialCodes:
     def __init__(self) -> None:
         self._counter = 0
 
-    def next_code(self, taken: dict[str, str]) -> str:
+    def next_code(self, taken: Collection[str]) -> str:
         self._counter += 1
         return encode_base62(self._counter)
 
@@ -78,7 +79,7 @@ class RandomCodes:
         self._rng = rng  # injected, so tests and the demo are repeatable
         self.collisions = 0
 
-    def next_code(self, taken: dict[str, str]) -> str:
+    def next_code(self, taken: Collection[str]) -> str:
         capacity = BASE ** self.length
         if len(taken) >= capacity:
             taken_in_space = sum(

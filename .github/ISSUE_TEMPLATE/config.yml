@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/mannietech15/system-design-mastery/discussions
+    about: Not sure something is a bug, or want to talk through a concept? Start a discussion.

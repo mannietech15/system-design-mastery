@@ -13,6 +13,7 @@ from sharding import HashPartitioner, RangePartitioner, ShardedTable
 
 SHARDS = 4
 EXISTING, NEW = 10_000, 10_000
+BIG_SHARE = 0.25  # share of orders placed by the one very large customer
 
 
 def order_id(n: int) -> str:
@@ -20,9 +21,9 @@ def order_id(n: int) -> str:
 
 
 def orders(start: int, count: int, rng: random.Random) -> list[dict[str, str]]:
-    # One very large customer places a quarter of all orders; 999 others share the rest.
+    # One very large customer places BIG_SHARE of all orders; 999 others share the rest.
     return [{"order_id": order_id(n),
-             "customer": "big-corp" if rng.random() < 0.25 else f"cust-{rng.randrange(999)}"}
+             "customer": "big-corp" if rng.random() < BIG_SHARE else f"cust-{rng.randrange(999)}"}
             for n in range(start, start + count)]
 
 
@@ -54,7 +55,7 @@ def main() -> None:
         print(f"      {name:<20}{spread(table.writes_per_shard)}")
     print()
 
-    print("[2/3] Three queries. How many of the 4 shards must each one ask?")
+    print(f"[2/3] Three queries. How many of the {SHARDS} shards must each one ask?")
     low, high = order_id(4000), order_id(4099)
     print(f"      {'shard key':<20}{'one order':>11}{'100 orders in a row':>21}"
           f"{'one customer':>14}")
@@ -74,14 +75,21 @@ def main() -> None:
     sizes = [len(shard) for shard in by_customer.shards]
     big_share = sum(r["customer"] == "big-corp" for r in old + new) / (EXISTING + NEW)
     print(f"[3/3] Sharding by customer: one customer (big-corp) places {big_share:.0%} of orders")
+    skew = max(sizes) / (sum(sizes) / SHARDS)  # 1.00x would be perfectly even
     print(f"      rows per shard: {', '.join(f'{s:,}' for s in sizes)} "
-          f"(biggest is {max(sizes) / (sum(sizes) / SHARDS):.2f}x the average)")
+          f"(biggest is {skew:.2f}x the average)")
     print()
     range_hot = max(tables['range on order_id'].writes_per_shard) / NEW
     print(f"RESULT: range sharding on an increasing id sent {range_hot:.0%} of new writes to one "
           "shard; hashing")
-    print("        spread them evenly but made every range query ask all 4 shards. Sharding by")
-    print("        customer made customer queries cheap, until one customer made its shard hot.")
+    print(f"        spread them evenly but made every range query ask all {SHARDS} shards. "
+          "Sharding by")
+    if skew >= 1.25:  # well past the few percent that hashing alone leaves
+        print("        customer made customer queries cheap, "
+              "until one customer made its shard hot.")
+    else:
+        print("        customer made customer queries cheap, and no customer was big enough to")
+        print(f"        make a shard hot: the biggest held {skew:.2f}x the average.")
 
 
 if __name__ == "__main__":

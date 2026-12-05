@@ -87,6 +87,10 @@ class URLService:
 
     def __init__(self, cache: CacheCluster, codes: RandomCodes, burst: int,
                  rate_per_second: float, clock: Callable[[], float]) -> None:
+        if burst < 1:
+            raise ValueError(f"burst must be >= 1, got {burst}")
+        if rate_per_second <= 0:
+            raise ValueError(f"rate_per_second must be > 0, got {rate_per_second}")
         self.cache = cache
         self.codes = codes
         self._burst, self._rate, self._clock = burst, rate_per_second, clock

@@ -80,6 +80,42 @@ What to take from it:
 - **Lost replies are where double charges come from.** The charge always succeeded; only the reply went missing, 20% of the time. Without keys, 181 customers were charged twice or more, 1,226 charges for 1,000 orders. With keys, exactly 1,000.
 - **Jitter doesn't reduce retries; it removes spikes.** Both strategies sent exactly 3,000 retries. Without jitter, all 1,000 clients hit the server within the same 10 ms, three times over. With full jitter, the busiest 10 ms saw 165.
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`LOSS_RATE = 0.5`**: a much worse network, where half of all replies are lost. How many customers pay twice without keys? With keys?
+   <details><summary>Answer</summary>
+
+   <!-- predict: LOSS_RATE = 0.2 => LOSS_RATE = 0.5 -->
+   ```text
+   no idempotency key                          475          1,825
+   with idempotency key                          0          1,000
+   ```
+   Without keys, 475 customers (up from 181) were charged more than once, and the service took 1,825 charges for 1,000 orders. With keys it's still exactly 1,000: the key doesn't make the network better, it makes a retry harmless however often it happens.
+   </details>
+
+2. **`RETRIES, BASE, CAP = 3, 1.0, 2.0`**: a backoff base of 1 second instead of 0.1. What happens to the jittered peak?
+   <details><summary>Answer</summary>
+
+   <!-- predict: RETRIES, BASE, CAP = 3, 0.1, 2.0 => RETRIES, BASE, CAP = 3, 1.0, 2.0 -->
+   ```text
+   exponential + jitter           3,000            23 requests
+   ```
+   It falls from 165 to 23. Full jitter picks each wait between 0 and the backoff, so the base sets how wide the first wave of retries is spread: 100 ms of room squeezes 1,000 clients into about 100 slots, 1 second gives them about 1,000. The plain exponential line stays at 1,000: without jitter, a wider base just moves the whole crowd later.
+   </details>
+
+3. **`RETRIES, BASE, CAP = 3, 0.01, 2.0`**: now a base of 10 ms. Does jitter still help?
+   <details><summary>Answer</summary>
+
+   <!-- predict: RETRIES, BASE, CAP = 3, 0.1, 2.0 => RETRIES, BASE, CAP = 3, 0.01, 2.0 -->
+   ```text
+   exponential                    3,000         1,000 requests
+   exponential + jitter           3,000         1,261 requests
+   ```
+   It makes things worse. Without jitter, the three waves land at 10, 30 and 70 ms, in different 10 ms windows, so the peak is 1,000. With jitter, all three retries of every client fall somewhere in the first 70 ms, and the waves overlap: 1,261 in one window. Jitter can only spread retries over the time you give it; a tiny base gives it almost none.
+   </details>
+
 ## Trade-offs
 
 - **What counts as a failure?** This store forgets a key if the operation raised, assuming a failed call changed nothing. If an operation can fail *after* a side effect (charged, then crashed before saving), the retry charges again. The fix is to record the key in the *same database transaction* as the side effect, so both happen or neither does. Stripe takes another route: it saves and replays even `500` error responses for a key.

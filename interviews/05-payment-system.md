@@ -2,6 +2,8 @@
 
 > "Design the payment backend for an online store: customers pay for orders with a card."
 
+Want to see the core of this design run? [Design 03: payment system](../designs/03-payment-system/) sends 2,000 orders through lost replies and crashing workers, and shows why the idempotency key must reach the card provider, why a timeout is not a failure, and how reconciliation catches what slips through.
+
 ## 1. Clarify (5 min)
 
 - **Do we move money ourselves?** *No: we call a payment provider (a Stripe-like API) to charge cards.*

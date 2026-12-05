@@ -7,5 +7,8 @@ Every design imports its chapters unchanged: nothing is copied or re-implemented
 | # | Design | Built from | What the demo shows |
 |---|---|---|---|
 | 01 | [URL shortener](01-url-shortener/) | 01, 02, 03, 05 | 85% of 100,000 redirects never reach the database; a new cache server raises database reads 51% with a hash ring and 179% with `hash % N`; a scraper's 10,000 guesses find 0 links |
+| 02 | [Chat app](02-chat-app/) | 06, 13 | Clocks 80 ms apart misorder 11.6% of replies, sequence numbers 0; lost replies make 495 duplicate messages without a `client_message_id`, 0 with one; 100 crash-prone phones all show every message once, in order |
+| 03 | [Payment system](03-payment-system/) | 06, 13, 14 | 525 of 2,000 orders charged more than once without idempotency keys, 188 with keys at the API only, 0 with the same key passed to the card provider; calling a timeout a failure charges 93 customers for failed orders; reconciliation refunds all 732 extra charges |
+| 04 | [News feed](04-news-feed/) | 02, 06 | Pushing to every follower falls 158 s behind because of a few celebrities; pulling reads 25.5 post lists per timeline; the hybrid has no lag with 10% of push's writes and 49% of pull's reads, and all three show 10,000 of 10,000 users the same timeline |
 
-Each design pairs with a [mock interview](../interviews/): the interview gives the full 45-minute answer, and the design runs its core.
+Designs 01 to 04 each pair with a [mock interview](../interviews/): the interview gives the full 45-minute answer, and the design runs its core.

@@ -33,6 +33,18 @@ HEADER = struct.Struct(">III")
 LENGTH = struct.Struct(">I")
 
 
+def fsync_directory(directory: Path) -> None:
+    """Make a rename or new file in `directory` survive a power cut. A file's NAME lives in
+    its directory, so fsync on the file doesn't cover it (Linux fsync(2))."""
+    if os.name == "nt":
+        return  # Windows can't open a directory as a file
+    descriptor = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 class CorruptLogError(RuntimeError):
     """Damage in the middle of the log. Not a torn write: refuse to guess, ask a human."""
 
@@ -96,6 +108,8 @@ class KeyValueStore:
         self.discarded_bytes = 0  # junk cut off the end of the log during recovery
         self._recover()
         self._wal = WriteAheadLog(self.wal_path, sync)
+        if sync:
+            fsync_directory(directory)  # the log may be a new file: make its name durable too
 
     def _recover(self) -> None:
         if self.snapshot_path.exists():
@@ -140,6 +154,8 @@ class KeyValueStore:
                 os.fsync(snapshot.fileno())
         # os.replace is atomic: a reader sees the old snapshot or the new one, never half.
         os.replace(temporary, self.snapshot_path)
+        if self.sync:  # the rename must be durable BEFORE the log is emptied, or a power cut
+            fsync_directory(self.directory)  # could keep the empty log but lose the new snapshot
         # A crash right here leaves a new snapshot AND the old log. Replaying the log on top is
         # harmless, because set and delete give the same result if applied twice.
         self._wal.close()

@@ -1,6 +1,6 @@
 # Mock Interviews
 
-Ten classic system design interview questions, each answered the way a strong candidate would answer it in 45 minutes. Every deep dive links to a chapter you can run, so you don't just say "use consistent hashing": you know what it does to 10,000 keys because you watched it.
+Eleven classic system design interview questions, each answered the way a strong candidate would answer it in 45 minutes. Every deep dive links to a chapter you can run, so you don't just say "use consistent hashing": you know what it does to 10,000 keys because you watched it.
 
 | # | Prompt | Chapters it draws on |
 |---|---|---|
@@ -14,6 +14,7 @@ Ten classic system design interview questions, each answered the way a strong ca
 | 8 | [Design a job scheduler](08-job-scheduler.md) | 09, 10, 06, 13 |
 | 9 | [Design a coordination service](09-coordination-service.md) | 10, 18, 09, 11, 19 |
 | 10 | [Design a chat app](10-chat-app.md) | 06, 04, 12, 13, 19, 21, 22 |
+| 11 | [Design a news feed](11-news-feed.md) | 06, 02, 12, 03, 20, 21, 26 |
 
 ## How to use these
 

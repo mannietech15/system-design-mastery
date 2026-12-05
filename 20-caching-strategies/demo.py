@@ -59,7 +59,7 @@ def main() -> None:
 
     _, lost = run(WriteBack, crash_at=OPS - 50)
     saved = 1 - results["write-back"].writes / results["write-through"].writes
-    print(f"[2/3] Write-back flushes every {FLUSH_EVERY} requests. It cut database writes by "
+    print(f"[2/3] Write-back flushes every {FLUSH_EVERY:,} requests. It cut database writes by "
           f"{saved:.0%},")
     print(f"      but when the cache node crashed 50 requests before the end, {lost} "
           "updates were lost for good.")

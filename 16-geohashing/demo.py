@@ -74,13 +74,20 @@ def main() -> None:
     print(f"      only the shops in my own cell, the shortcut, missed {missed_one_cell:,} of "
           f"{total_found:,} real results")
     print()
-    print(f"RESULT: searching 9 cells checked {examined_nine // QUERIES:,} shops instead of "
-          f"{POINTS:,} and returned exactly the")
+    checked = f"searching 9 cells checked {examined_nine // QUERIES:,} shops instead of {POINTS:,}"
+    if mismatches:
+        width, height = cell_size_km(encode(*LONDON, PRECISION))
+        print(f"RESULT: {checked}, but {mismatches} of {QUERIES} searches")
+        print(f"        came back wrong: a {width:.2f} km x {height:.2f} km cell is too small "
+              f"for a {RADIUS_KM} km radius,")
+        print("        so the circle reaches past the 8 neighbours. Cells must be at least "
+              "radius_km across.")
+        return
+    print(f"RESULT: {checked} and returned exactly the")
     missed_share = missed_one_cell / total_found
     print(f"        same results. Skipping the neighbours missed {missed_share:.0%} of them, "
           "because nearby")
     print("        points can sit in different cells, even cells with no shared prefix.")
-
 
 if __name__ == "__main__":
     main()

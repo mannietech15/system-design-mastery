@@ -77,6 +77,22 @@ What to take from it:
 - **Accuracy:** the measured false-positive rate (0.92%) matches the formula (1.00%) closely, and there were zero false negatives. Of 20,000 lookups for missing keys, only 185 would have touched disk.
 - **The failure mode:** the filter doesn't know it's full. Add 5x the keys it was sized for and it says "probably" to most keys it never saw, without any error or warning. It just quietly stops saving you work.
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`TARGET = 0.001`**: ask for ten times fewer false positives. How much bigger is the filter, and how many disk reads do the missing keys cost now?
+   <details><summary>Answer</summary>
+
+   <!-- predict: TARGET = 0.01 => TARGET = 0.001 -->
+   ```text
+   false positives: measured 0.09%, predicted 0.10%
+   disk reads for the 20,000 missing keys: 18 instead of 20,000
+   RESULT: 35.1 KB answered 'definitely not here' for 100% of missing keys,
+   ```
+   The filter grows from 23.4 KB to 35.1 KB, just 1.5 times bigger, and the wasted disk reads fall from 185 to 18. That's the Bloom filter's best trait: every extra 4.8 bits per key divides the error rate by ten (the table in part 1 shows it). Accuracy is cheap, so pick a small target rate; running out of room (part 3) is what really costs you.
+   </details>
+
 ## Trade-offs
 
 | | Bloom filter | Hash set | Counting Bloom filter | Cuckoo filter |

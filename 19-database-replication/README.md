@@ -83,6 +83,32 @@ What to notice:
 - **The latency ladder is the trade-off:** async 0 ms, semi-sync about 13 ms (the near replica), sync about 243 ms (the far one).
 - **Semi-sync's guarantee has a hole.** It lost nothing while the replica that acknowledged the writes survived. When that replica died along with the primary, 27 confirmed writes were gone. Semi-sync means "on at least two machines", not "safe".
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`READ_AFTER_MS = 500`**: users reload their profile half a second after saving instead of 50 ms. How many see old data?
+   <details><summary>Answer</summary>
+
+   <!-- predict: READ_AFTER_MS = 50 => READ_AFTER_MS = 500 -->
+   ```text
+   plain replica reads:        0/200 saw their OLD profile
+   RESULT: no user saw stale data: every replica caught up within 500 ms.
+   ```
+   None, because the slowest replica is at most 300 ms behind. Replication lag is a race between the copy and the next read; give the copy longer than its worst delay and the race disappears. The token still costs nothing here: no read had to go to the primary. Production can't count on a worst case, though: one replica under heavy load can fall minutes behind.
+   </details>
+
+2. **`NEAR, FAR = (2, 25), (20, 40)`**: replica-2 moves from another continent (20 to 300 ms) to a nearby data centre (20 to 40 ms).
+   <details><summary>Answer</summary>
+
+   <!-- predict: NEAR, FAR = (2, 25), (20, 300) => NEAR, FAR = (2, 25), (20, 40) -->
+   ```text
+   sync           30.6 ms   39.9 ms
+   semi-sync                    0                   1
+   ```
+   Sync drops from 243 ms to 31 ms on average, because a synchronous write waits for the *slowest* replica. And when replica-1 dies with the primary, semi-sync now loses 1 write instead of 27, because replica-2 is barely behind. Where you put a replica changes both your write latency and how much a double failure costs.
+   </details>
+
 ## Trade-offs
 
 | | Async | Semi-sync | Sync |

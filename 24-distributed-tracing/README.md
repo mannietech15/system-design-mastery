@@ -34,8 +34,8 @@ All in [tracing.py](tracing.py):
 - [`format_traceparent` and `parse_traceparent`](tracing.py#L42-L52): build and read the header. A malformed header returns `None`, so the receiver starts a new trace instead of crashing.
 - [`Tracer.start`](tracing.py#L85-L92): with no parent, start a new trace and make the head-sampling decision ([line 88](tracing.py#L88)); with one, keep its trace ID and its decision ([line 91](tracing.py#L91)).
 - [`Tracer.finish`](tracing.py#L94-L97): only sampled spans are kept ([line 96](tracing.py#L96)).
-- [`critical_path`](tracing.py#L107-L129): the backwards walk. `_waited_on` picks the child that finished last before the cursor ([line 126](tracing.py#L126)) and moves the cursor to that child's start ([line 128](tracing.py#L128)).
-- [`TailSampler.keep`](tracing.py#L140-L144): errors and slow traces always, a fraction of the rest.
+- [`critical_path`](tracing.py#L107-L130): the backwards walk. `_waited_on` picks the child that finished last before the cursor ([line 127](tracing.py#L127)) and moves the cursor to that child's start ([line 129](tracing.py#L129)).
+- [`TailSampler.keep`](tracing.py#L141-L145): errors and slow traces always, a fraction of the rest.
 
 ## Run it
 
@@ -92,6 +92,31 @@ What to notice:
 - **Optimizing off the critical path is wasted work.** Making pricing twice as fast changed nothing. Making recommendations twice as fast cut 29 ms, and not more, because pricing then became the slowest of the three parallel calls and took over the critical path.
 - **One missing header breaks the picture.** When cart didn't forward `traceparent`, its database span landed in a separate trace with no parent. In a real tracing tool, the cart span simply looks like it called nothing.
 - **Head sampling throws away what you need most.** It kept 10% of traces, so it kept roughly 10% of failures. Tail sampling kept fewer traces in total, yet every failure and every slow request, but only by buffering every span first.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`"recommendations": 30`**: a team makes recommendations three times faster. How much faster does checkout get, and what's on the critical path now?
+   <details><summary>Answer</summary>
+
+   <!-- predict: "recommendations": 90 => "recommendations": 30 -->
+   ```text
+   *   pricing                 19    43       #########
+   [2/4] Make one service twice as fast. Request took 131 ms.
+   ```
+   Checkout drops from 160 to 131 ms, not by the full 48 ms recommendations saved: once it finishes before pricing, pricing becomes the slowest call in that parallel stage, and the critical path moves to it. Speeding up a step only helps until another step becomes the bottleneck. Re-read the trace after every optimization; the path you tuned may no longer be the path.
+   </details>
+
+2. **`HEAD_RATE, TAIL_EXTRA = 0.10, 0.0`**: the tail sampler keeps only errors and slow traces, no sample of normal ones.
+   <details><summary>Answer</summary>
+
+   <!-- predict: HEAD_RATE, TAIL_EXTRA = 0.10, 0.05 => HEAD_RATE, TAIL_EXTRA = 0.10, 0.0 -->
+   ```text
+   tail: errors + slow + 0% of rest            79       34 / 34     45 / 45
+   ```
+   It still keeps every error and every slow request, in 79 traces instead of 262. But now you have no normal traces at all, so you can't answer "what does a healthy checkout look like?" or compare a slow trace with a typical one. That's why tail samplers keep a small random share of ordinary traffic as a baseline.
+   </details>
 
 ## Trade-offs
 

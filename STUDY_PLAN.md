@@ -43,7 +43,7 @@ Then review your [flashcards](#flashcards) for the day: about 10 minutes.
 - [ ] **Day 18: [14 Event Sourcing](14-event-sourcing/).** Rebuilding state from events, and how a version check stops two servers overdrawing an account.
 - [ ] **Day 19: [19 Database Replication](19-database-replication/).** Stale reads from replicas, and which confirmed writes async and semi-sync failover can lose.
 - [ ] **Day 20: [23 Stream Processing & Windowing](23-stream-windowing/).** Event time against arrival time, watermarks, and allowed lateness.
-- [ ] **Day 21: two mock interviews,** [Design nearby drivers](interviews/07-nearby-drivers.md) and [Design a chat app](interviews/10-chat-app.md). Do one in the morning and one later, each against the clock.
+- [ ] **Day 21: two mock interviews,** [Design nearby drivers](interviews/07-nearby-drivers.md) and [Design a chat app](interviews/10-chat-app.md). Do one in the morning and one later, each against the clock. Afterwards, run [Design 02: chat app](designs/02-chat-app/) to watch the chat answer's ordering, retries and delivery hold up under failures.
 
 ## Week 4: Coordinating many machines
 
@@ -53,12 +53,14 @@ Then review your [flashcards](#flashcards) for the day: about 10 minutes.
 - [ ] **Day 25: [17 Merkle Trees](17-merkle-trees/).** How a few hash comparisons find the differences between two large datasets, and the shortcut that lets a forgery match.
 - [ ] **Day 26: [18 Raft Consensus](18-raft-consensus/).** Log replication, and the voting rule that keeps a committed write from being lost. (It builds on chapter 10.)
 - [ ] **Day 27: [24 Distributed Tracing](24-distributed-tracing/).** Spans, the critical path, `traceparent`, and head sampling against tail sampling.
-- [ ] **Day 28: two mock interviews,** [Design a payment system](interviews/05-payment-system.md) and [Design a key-value store](interviews/04-key-value-store.md).
+- [ ] **Day 28: two mock interviews,** [Design a payment system](interviews/05-payment-system.md) and [Design a key-value store](interviews/04-key-value-store.md). Afterwards, run [Design 03: payment system](designs/03-payment-system/) to watch the payment answer's idempotency keys, ledger and reconciliation hold up under lost replies and crashes.
 
 ## After the 4 weeks
 
 - [ ] The other four mock interviews, now that you've run every chapter they use: [distributed cache](interviews/03-distributed-cache.md), [notification service](interviews/06-notification-service.md), [job scheduler](interviews/08-job-scheduler.md) and [coordination service](interviews/09-coordination-service.md).
-- [ ] [25 Authorization](25-authorization/): why a valid login isn't permission, and why random IDs hide data without protecting it. New chapters are added to this list as they're published.
+- [ ] [25 Authorization](25-authorization/): why a valid login isn't permission, and why random IDs hide data without protecting it.
+- [ ] [26 Capacity Estimation](26-capacity-estimation/): turning "100 million a month" into servers with Little's Law, and why latency bends near 100% busy. Every mock interview opens with an estimate, so read it before your next one. New chapters are added to this list as they're published.
+- [ ] The [news feed mock interview](interviews/11-news-feed.md), now that chapter 26 is done, then [Design 04: news feed](designs/04-news-feed/): "design Twitter's timeline" run three ways, push, pull and the hybrid, on the same traffic. Change one constant and watch the cost move between writes and reads.
 - [ ] The full quiz, a few times: `python quiz.py` asks 10 random questions across all chapters.
 - [ ] The second challenge in every chapter where you only did one.
 - [ ] The night before your interview: [CHEATSHEET.md](CHEATSHEET.md).
@@ -67,7 +69,7 @@ Short on time? The README's [How to study](README.md#how-to-study) section has a
 
 ## Flashcards
 
-[`flashcards/system-design-mastery.tsv`](flashcards/system-design-mastery.tsv) holds all 200 interview questions from the chapters as an [Anki](https://apps.ankiweb.net/) deck. Anki is a free flashcard app that shows you each card again just before you'd forget it, which is a technique called **spaced repetition**. Each card has the question on the front and the answer hint on the back, plus the follow-up you'll likely get next.
+[`flashcards/system-design-mastery.tsv`](flashcards/system-design-mastery.tsv) holds all 208 interview questions from the chapters as an [Anki](https://apps.ankiweb.net/) deck. Anki is a free flashcard app that shows you each card again just before you'd forget it, which is a technique called **spaced repetition**. Each card has the question on the front and the answer hint on the back, plus the follow-up you'll likely get next.
 
 To import it:
 

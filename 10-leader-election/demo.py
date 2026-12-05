@@ -69,9 +69,14 @@ def main() -> None:
     print(f"[3/4] Partition: nodes {sorted(minority)} cut off from {sorted(majority)} for 1 s")
     print(f"      during: nodes that believe they lead: {during}")
     print(f"      after healing: {describe(cluster)}")
+    has_majority = len(majority) > SIZE // 2
     print("      The old leader never lost its belief while cut off. It only stepped down when it")
-    print(f"      saw a higher term. Its side had {len(minority)} of {SIZE} votes, so it could "
-          "not have been elected.")
+    if has_majority:
+        print(f"      saw a higher term. Its side had {len(minority)} of {SIZE} votes, so it could "
+              "not have been elected.")
+    else:
+        print(f"      saw a higher term. Each side had {len(minority)} of {SIZE} votes: neither "
+              "could elect anyone.")
     print()
 
     trials = 100
@@ -82,8 +87,12 @@ def main() -> None:
     print(f"      {'fixed 150 ms':<22}{fixed_failed:>10}{'-':>20}")
     print(f"      {'random 150-300 ms':<22}{random_failed:>10}{random_avg:>17.0f} ms")
     print()
-    print(f"RESULT: a crashed leader was replaced in {took:.0f} ms. During the partition two nodes")
-    print("        believed they led, in different terms; only the majority side could act.")
+    print(f"RESULT: a crashed leader was replaced in {took:.0f} ms. During the partition "
+          + ("two nodes" if has_majority else "neither side"))
+    if has_majority:
+        print("        believed they led, in different terms; only the majority side could act.")
+    else:
+        print("        had a majority, so no new leader was elected: the cluster could not act.")
     print(f"        With identical timeouts, {fixed_failed} of {trials} clusters never elected "
           f"anyone: every vote split.")
 

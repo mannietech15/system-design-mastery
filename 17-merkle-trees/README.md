@@ -76,6 +76,33 @@ What to notice:
 - **A 320-byte proof** (10 hashes) verified that range 500 is part of replica A, and a single changed byte made it fail.
 - **The collision is real.** With one hash rule for everything, the dataset `['alice=10', 'bob=20']` and a *different* dataset with one 64-byte leaf produced the same root. With RFC 6962's prefixes, they don't.
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`BUCKETS = 16`**: only 16 key ranges instead of 1,024. Fewer hash comparisons, but what does that cost?
+   <details><summary>Answer</summary>
+
+   <!-- predict: BUCKETS = 1024 => BUCKETS = 16 -->
+   ```text
+   walking down only where hashes differ: 19 hash comparisons found 3 bad ranges
+   then comparing just those ranges' 18,581 keys found: user:4242, user:77, user:90001
+   ```
+   The tree walk is cheaper (19 comparisons instead of 47), but each bad range now holds about 6,000 keys, so the replicas must compare 18,581 keys instead of 305. The tree only narrows a difference down to a leaf; everything inside that leaf still has to be sent.
+   </details>
+
+2. **`BUCKETS = 65_536`**: far more, far smaller ranges.
+   <details><summary>Answer</summary>
+
+   <!-- predict: BUCKETS = 1024 => BUCKETS = 65_536 -->
+   ```text
+   walking down only where hashes differ: 91 hash comparisons found 3 bad ranges
+   then comparing just those ranges' 5 keys found: user:4242, user:77, user:90001
+   proof: 16 hashes (512 bytes) for 65,536 leaves
+   ```
+   Now it's the other way round: 5 keys to compare, but 91 hash comparisons, a 16-hash proof, and a tree of 65,536 leaves that every replica must keep up to date. Both costs grow with log2 of the leaf count or with keys per leaf, so the leaf count is a dial between them, not a setting with one right answer.
+   </details>
+
 ## Trade-offs
 
 | Leaf size | Small leaves (many) | Large leaves (few) |

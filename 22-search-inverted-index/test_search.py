@@ -58,6 +58,48 @@ class SearchAllTest(unittest.TestCase):
         self.assertEqual(index.search_all("rare common"), [5000])
         self.assertLess(index.examined, 50)
 
+    def test_randomized_search_and_complete_match_brute_force(self) -> None:
+        words = [
+            "apple", "apricot", "banana", "band", "cat", "catalog",
+            "dog", "door", "rare", "zebra", "the", "and", "of",
+        ]
+        # Skew weights so common words have >8x longer postings than rare ones,
+        # exercising both merge-walk and binary-search probing in search_all().
+        weights = [30, 12, 25, 10, 20, 8, 18, 6, 1, 2, 15, 15, 15]
+        prefixes = ["", "a", "ap", "ba", "ca", "d", "r", "z", "zz", "AP"]
+        for seed in range(10):
+            rng = random.Random(seed)
+            docs = [" ".join(rng.choices(words, weights=weights, k=rng.randint(1, 5)))
+                    for _ in range(120)]
+            index = index_of(*docs)
+            doc_sets = [set(tokenize(text)) for text in docs]
+
+            for _ in range(25):
+                q_words = rng.choices(words, k=rng.randint(1, 3))
+                query = " ".join(q_words)
+                terms = set(tokenize(query))
+                expected = ([d for d, s in enumerate(doc_sets) if terms <= s]
+                            if terms else [])
+                self.assertEqual(index.search_all(query), expected, (seed, query))
+
+            # Explicit rare + common query to guarantee the probing path runs.
+            probed = index.search_all("rare apple")
+            expected_probed = [d for d, s in enumerate(doc_sets) if {"rare", "apple"} <= s]
+            self.assertEqual(probed, expected_probed, seed)
+
+            all_counts: dict[str, int] = {}
+            for s in doc_sets:
+                for w in s:
+                    all_counts[w] = all_counts.get(w, 0) + 1
+            for prefix in prefixes:
+                top = rng.choice([2, 5, 20])
+                low = prefix.lower()
+                expected_complete = sorted(
+                    ((w, c) for w, c in all_counts.items() if w.startswith(low)),
+                    key=lambda item: (-item[1], item[0]),
+                )[:top]
+                self.assertEqual(index.complete(prefix, top=top), expected_complete, (seed, prefix))
+
 
 class Bm25Test(unittest.TestCase):
     def test_rare_words_count_more_than_common_ones(self) -> None:
@@ -79,6 +121,9 @@ class CompleteTest(unittest.TestCase):
         index = index_of("water bottle", "waterproof jacket", "waterproof boots", "wallet")
         self.assertEqual(index.complete("wat"), [("waterproof", 2), ("water", 1)])
         self.assertEqual(index.complete("zzz"), [])
+        # Regression test: the prefix wasn't lowercased like the indexed words, so "Wat" found
+        # nothing.
+        self.assertEqual(index.complete("Wat"), index.complete("wat"))
 
     def test_new_documents_update_suggestions(self) -> None:
         index = index_of("water")

@@ -72,13 +72,15 @@ def main() -> None:
           f"({steady_reads / CLICKS:.1%}); rate limited: {service.rejected}")
     print(f"      lookups per cache server: {', '.join(f'{n:,}' for n in loads.values())}\n")
 
-    print(f"[3/4] A 5th cache server joins. Database reads in the {WINDOW:,} redirects")
+    new = SERVERS + 1
+    suffix = "nd" if new == 2 else "rd" if new == 3 else "th"  # 2nd, 3rd, 4th ... 20th
+    print(f"[3/4] A {new}{suffix} cache server joins. Database reads in the {WINDOW:,} redirects")
     print("      just before it and just after it:")
     print("      router       codes that moved    before    after")
     growth = {}
     for routing, (svc, _) in built.items():
         old = {code: svc.cache.server_for(code) for code in codes}
-        svc.cache.add_server("cache-5")
+        svc.cache.add_server(f"cache-{new}")
         moved = sum(old[code] != svc.cache.server_for(code) for code in codes) / len(codes)
         reads = click(svc, clocks[routing], after[:WINDOW])
         growth[routing] = reads / before[routing] - 1

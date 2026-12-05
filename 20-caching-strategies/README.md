@@ -34,7 +34,7 @@ All in [caching.py](caching.py):
 
 - [`CacheAside`](caching.py#L42-L68): the delete-on-write is [line 68](caching.py#L68), with the comment explaining why.
 - [`WriteThrough`](caching.py#L71-L74) overrides only `set`; [`WriteBack`](caching.py#L77-L96) adds a dirty set ([line 84](caching.py#L84)), `flush` and `crash`.
-- [`simulate_hot_key`](caching.py#L106-L142): one hot entry expiring, under each defence. [Line 128](caching.py#L128) is XFetch's test from the paper: recompute if `now - delta * beta * ln(random()) >= expiry`. Since `ln(random())` is negative, each request "pretends it's slightly later than it is", by a random amount that's usually small and occasionally large.
+- [`simulate_hot_key`](caching.py#L106-L146): one hot entry expiring, under each defence. [Lines 133-134](caching.py#L133-L134) is XFetch's test from the paper: recompute if `now - delta * beta * ln(random()) >= expiry`. Since `ln(random())` is negative, each request "pretends it's slightly later than it is", by a random amount that's usually small and occasionally large.
 
 ## Run it
 
@@ -80,6 +80,32 @@ What to notice:
 - **Cache-aside's hit rate (65.8%) is far below write-through's (95.0%)** on the same workload, because every write deletes the cached copy and the next read misses. That's 2,393 database reads against 350.
 - **Write-back cut database writes by 26%** by coalescing repeated writes, and lost 13 updates when the cache node crashed. Both numbers come from the same design choice.
 - **The naive stampede averaged about 41 reloads,** matching *rate × recompute time* (200 × 0.2 = 40). Single-flight cut that to 1 load but kept 41 requests waiting. XFetch refreshed about 0.84 s early, so the entry never expired and only the one request doing the refresh waited.
+
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`FLUSH_EVERY = 1000`**: write-back flushes every 1,000 requests instead of every 100. What do you gain, and what do you risk?
+   <details><summary>Answer</summary>
+
+   <!-- predict: KEYS, OPS, WRITE_SHARE, FLUSH_EVERY = 500, 10_000, 0.3, 100 => KEYS, OPS, WRITE_SHARE, FLUSH_EVERY = 500, 10_000, 0.3, 1000 -->
+   ```text
+   write-back               95.0%       350      1,235
+   but when the cache node crashed 50 requests before the end, 123 updates were lost for good.
+   ```
+   Database writes fall from 2,205 to 1,235 (59% saved instead of 26%), because more repeat writes to a hot key collapse into one flush. But the crash now loses 123 updates instead of 13: everything since the last flush. The flush interval is literally how much data you agree to lose.
+   </details>
+
+2. **`RECOMPUTE = 1.0`**: the hot key now takes a full second to rebuild instead of 0.2 s.
+   <details><summary>Answer</summary>
+
+   <!-- predict: RATE, RECOMPUTE, TRIALS = 200, 0.2, 200 => RATE, RECOMPUTE, TRIALS = 200, 1.0, 200 -->
+   ```text
+   naive              200.0                 200.0              0.00 s
+   xfetch               1.0                   1.0              5.81 s
+   ```
+   Naive caching now sends 200 reloads, one per request that arrives during the rebuild: a stampede grows with rate times recompute time. XFetch still loads once, but it starts refreshing 5.81 s early instead of 0.84 s, because it scales how early it refreshes by how expensive the recompute is. A slow value is refreshed long before it expires.
+   </details>
 
 ## Trade-offs
 

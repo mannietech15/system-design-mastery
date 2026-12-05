@@ -10,6 +10,7 @@ from __future__ import annotations
 from distributed_lock import FencedStorage, LockService
 
 TTL = 10.0  # seconds
+PAUSE = 15.0  # part 3: how long A freezes (a GC pause) while it holds the lock
 
 
 class SimulatedClock:
@@ -37,16 +38,20 @@ def release_bug(safe: bool) -> list[str]:
     return working
 
 
-def gc_pause(check_tokens: bool) -> tuple[bool, bool, str]:
+def gc_pause(check_tokens: bool) -> tuple[bool | None, bool, str]:
+    """(B's write went through, or None if B never got the lock; A's write; final file)."""
     clock = SimulatedClock()
     locks = LockService(clock)
     storage = FencedStorage(check_tokens=check_tokens)
     lease_a = locks.acquire("report", "A", TTL)
-    clock.now = 15.0  # A is frozen in a 15 s GC pause; its lease expired at t=10
+    clock.now = PAUSE  # A is frozen in a GC pause; its lease expires at t=TTL
     lease_b = locks.acquire("report", "B", TTL)
-    b_wrote = storage.write("report.csv", "written by B", lease_b.token)
-    clock.now = 16.0  # A wakes up, still believing it holds the lock
-    a_wrote = storage.write("report.csv", "written by A (stale)", lease_a.token)
+    b_wrote = None if lease_b is None else storage.write("report.csv", "written by B",
+                                                        lease_b.token)
+    clock.now = PAUSE + 1  # A wakes up, still believing it holds the lock
+    stale = clock() >= lease_a.expires_at  # A's lease ran out while it was frozen
+    a_wrote = storage.write("report.csv", "written by A" + (" (stale)" if stale else ""),
+                            lease_a.token)
     return b_wrote, a_wrote, storage.data["report.csv"]
 
 
@@ -73,15 +78,22 @@ def main() -> None:
         print(f"      {label:<32} -> working at once: {', '.join(working)}")
     print()
 
-    print("[3/3] A pauses for 15 s while holding the lock (TTL 10 s). B gets it and writes.")
+    print(f"[3/3] A pauses for {PAUSE:g} s while holding the lock (TTL {TTL:g} s). "
+          "B tries to take it and write.")
     print("      A wakes up and writes too:")
-    outcome = {}
+    outcome, b_got_lock = {}, True
     for label, check in (("storage ignores tokens", False), ("storage checks tokens", True)):
         b_wrote, a_wrote, final = gc_pause(check)
-        outcome[check] = final
-        print(f"      {label:<24} B's write {'ok' if b_wrote else 'rejected'}, "
+        outcome[check], b_got_lock = final, b_wrote is not None
+        b_said = "B never got the lock" if b_wrote is None else (
+            f"B's write {'ok' if b_wrote else 'rejected'}")
+        print(f"      {label:<24} {b_said}, "
               f"A's write {'ok' if a_wrote else 'rejected'} -> file says '{final}'")
     print()
+    if not b_got_lock:
+        print("RESULT: the pause ended before the lease did, so B never got the lock and only A")
+        print("        wrote. Safe this time, but nothing bounds how long a real pause can last.")
+        return
     print("RESULT: a lease alone did not stop two clients writing. Without fencing, the file")
     print(f"        ended up '{outcome[False]}'. With fencing tokens the stale")
     print(f"        write was rejected and the file says '{outcome[True]}'.")

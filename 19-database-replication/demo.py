@@ -15,10 +15,11 @@ WRITES = 200
 EVERY_MS = 10
 READ_AFTER_MS = 50
 CRASH_MS = 1000
+NEAR, FAR = (2, 25), (20, 300)  # one-way delay ranges to replica-1 and replica-2, ms
 
 
 def cluster(mode: str, seed: int = 7) -> ReplicatedDatabase:
-    replicas = [Replica("replica-1", (2, 25)), Replica("replica-2", (20, 300))]
+    replicas = [Replica("replica-1", NEAR), Replica("replica-2", FAR)]
     return ReplicatedDatabase(replicas, mode, random.Random(seed))
 
 
@@ -30,7 +31,8 @@ def percentile(values: list[float], p: float) -> float:
 def main() -> None:
     print(f"SIMULATION: 1 primary + 2 replicas; a write every {EVERY_MS} ms; "
           "network delays are seeded")
-    print("            replica-1: 2-25 ms away    replica-2: 20-300 ms away")
+    print(f"            replica-1: {NEAR[0]}-{NEAR[1]} ms away    "
+          f"replica-2: {FAR[0]}-{FAR[1]} ms away")
     print()
 
     db = cluster("async")
@@ -75,8 +77,11 @@ def main() -> None:
         lost_by_mode[mode], lost_both[mode] = len(lost), len(lost_far)
         print(f"      {mode:<11}{len(lost):>19}{len(lost_far):>20}")
     print()
-    print(f"RESULT: {stale} of {WRITES} users saw stale data on a replica; a freshness token "
-          "fixed all of them.")
+    if stale:
+        print(f"RESULT: {stale} of {WRITES} users saw stale data on a replica; a freshness token "
+              "fixed all of them.")
+    else:
+        print(f"RESULT: no user saw stale data: every replica caught up within {READ_AFTER_MS} ms.")
     print(f"        Async was fastest but lost {lost_by_mode['async']} confirmed writes; "
           f"semi-sync lost {lost_by_mode['semi-sync']}, until the one")
     print(f"        replica that acknowledged them died too: then it lost "

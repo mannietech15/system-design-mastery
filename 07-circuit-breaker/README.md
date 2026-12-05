@@ -75,6 +75,32 @@ Read it the way an on-call engineer would:
 - **The first trial at t=10.4 failed** (the dependency was still down), so the breaker paused again. That's half-open protecting a service that isn't ready.
 - **It wasn't free.** The dependency came back at t=15, but the breaker stayed open until 15.4, refusing 4 requests that would have succeeded. In exchange, 73 requests failed instantly instead of hanging for 2 seconds each: 146 seconds of waiting saved.
 
+## Predict, then run
+
+Change one line in [demo.py](demo.py), write down what you expect, then run it. Each answer quotes the real output, and CI re-runs every experiment, so the answers can't go stale.
+
+1. **`TIMEOUT_SECONDS = 0.5`** (instead of 2.0): calls to the dead service now fail after half a second. When does the breaker trip, and how many requests are in flight at that moment?
+   <details><summary>Answer</summary>
+
+   <!-- predict: HEALTHY_SECONDS, TIMEOUT_SECONDS = 0.05, 2.0 => HEALTHY_SECONDS, TIMEOUT_SECONDS = 0.05, 0.5 -->
+   ```text
+   t= 5.90     closed -> open       5 of last 10 calls failed
+   When it first tripped, 5 requests were already in flight to the dead service.
+   ```
+   At t=5.90 instead of 7.40, with 5 requests in flight instead of 20. A breaker can only count a failure once the call has *finished* failing, so the timeout decides how long it stays blind. Short timeouts make breakers react faster. That's one reason timeouts should sit close to real latency, never at a generous default like 30 seconds.
+   </details>
+
+2. **`DOWN_FROM, DOWN_UNTIL = 5.0, 6.0`**: the dependency is down for just 1 second. Does the breaker help or hurt?
+   <details><summary>Answer</summary>
+
+   <!-- predict: DOWN_FROM, DOWN_UNTIL = 5.0, 15.0 => DOWN_FROM, DOWN_UNTIL = 5.0, 6.0 -->
+   ```text
+   t= 7.40     closed -> open       5 of last 10 calls failed
+   succeeded                                 290       261
+   ```
+   It hurts. The outage ended at t=6, but with a 2-second timeout the failures only arrive between t=7 and t=8, so the breaker trips at t=7.40 for a service that is already healthy. It then refuses 29 requests that would have succeeded, and saves no timeouts at all. A breaker acts on the past. For blips shorter than your timeout, retries with backoff ([chapter 13](../13-idempotency-and-retries/)) do better; breakers are for outages that last.
+   </details>
+
 ## Trade-offs
 
 | Setting | Lower value | Higher value |

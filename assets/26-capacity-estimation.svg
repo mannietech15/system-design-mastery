@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 490" width="900" height="490" role="img" aria-label="A capacity estimate for a URL shortener in five steps: 100 million new links a month is 39 writes a second, times 100 reads per write is 3,900 reads a second, times a peak factor of 2 is 7,700, and Little's Law with 20 ms per request and a 70% busy target gives 221 workers. Below, measured latency as workers get busier: one worker goes from 2 times its work time at 50% busy to 15.8 times at 95%; a pool of 16 workers only reaches 1.7 times.">
+<defs><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#FFB224"/></marker></defs>
+<rect width="900" height="490" rx="12" fill="#0B0D10" stroke="#262B33" stroke-width="1.5"/>
+<g font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+<text x="40" y="44" font-size="20" font-weight="700" fill="#ECE8E1">From one sentence to a server count</text>
+<text x="40" y="70" font-size="14" fill="#8B919B">A URL shortener: "100 million new links a month, 100 reads each". Each step is one line of arithmetic.</text>
+<text x="114.0" y="102" font-size="14" fill="#8B919B" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">assume</text>
+<rect x="40" y="112" width="148" height="62" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="114.0" y="140" font-size="17" font-weight="700" fill="#ECE8E1" text-anchor="middle">100 M links</text>
+<text x="114.0" y="161" font-size="14" fill="#8B919B" text-anchor="middle">a month</text>
+<line x1="190" y1="143" x2="211" y2="143" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<text x="287.0" y="102" font-size="14" fill="#8B919B" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">/ 30 / 86,400 s</text>
+<rect x="213" y="112" width="148" height="62" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="287.0" y="140" font-size="17" font-weight="700" fill="#ECE8E1" text-anchor="middle">39 writes/s</text>
+<text x="287.0" y="161" font-size="14" fill="#8B919B" text-anchor="middle">average</text>
+<line x1="363" y1="143" x2="384" y2="143" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<text x="460.0" y="102" font-size="14" fill="#8B919B" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">x 100 reads each</text>
+<rect x="386" y="112" width="148" height="62" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="460.0" y="140" font-size="17" font-weight="700" fill="#ECE8E1" text-anchor="middle">3.9 K reads/s</text>
+<text x="460.0" y="161" font-size="14" fill="#8B919B" text-anchor="middle">average</text>
+<line x1="536" y1="143" x2="557" y2="143" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<text x="633.0" y="102" font-size="14" fill="#8B919B" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">x 2 peak factor</text>
+<rect x="559" y="112" width="148" height="62" rx="8" fill="#12151A" stroke="#ECE8E1" stroke-width="2"/>
+<text x="633.0" y="140" font-size="17" font-weight="700" fill="#ECE8E1" text-anchor="middle">7.7 K reads/s</text>
+<text x="633.0" y="161" font-size="14" fill="#8B919B" text-anchor="middle">at peak</text>
+<line x1="709" y1="143" x2="730" y2="143" stroke="#FFB224" stroke-width="2.2" marker-end="url(#am)"/>
+<text x="806.0" y="102" font-size="14" fill="#8B919B" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace">x 0.02 s / 0.7</text>
+<rect x="732" y="112" width="148" height="62" rx="8" fill="#12151A" stroke="#3DD6B5" stroke-width="2"/>
+<text x="806.0" y="140" font-size="17" font-weight="700" fill="#3DD6B5" text-anchor="middle">221 workers</text>
+<text x="806.0" y="161" font-size="14" fill="#8B919B" text-anchor="middle">70% busy</text>
+<text x="40" y="214" font-size="14" fill="#8B919B">Little's Law: 7,716 requests/s x 0.02 s each = 154 in flight at once. Dividing by 0.7 keeps 30% of the workers spare.</text>
+<line x1="40" y1="232" x2="860" y2="232" stroke="#262B33" stroke-width="1.5"/>
+<text x="40" y="258" font-size="15" font-weight="700" fill="#ECE8E1">Why 70%? Measured latency as workers get busier</text>
+<rect x="303.6" y="280" width="256.4" height="156" fill="#12151A"/>
+<line x1="303.6" y1="280" x2="303.6" y2="436" stroke="#8B919B" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="311.6" y="298" font-size="14" fill="#8B919B">past the 70% target</text>
+<line x1="90" y1="436.0" x2="560" y2="436.0" stroke="#262B33" stroke-width="1"/>
+<text x="80" y="441.0" font-size="14" fill="#8B919B" text-anchor="end">0x</text>
+<line x1="90" y1="397.0" x2="560" y2="397.0" stroke="#262B33" stroke-width="1"/>
+<text x="80" y="402.0" font-size="14" fill="#8B919B" text-anchor="end">4x</text>
+<line x1="90" y1="358.0" x2="560" y2="358.0" stroke="#262B33" stroke-width="1"/>
+<text x="80" y="363.0" font-size="14" fill="#8B919B" text-anchor="end">8x</text>
+<line x1="90" y1="319.0" x2="560" y2="319.0" stroke="#262B33" stroke-width="1"/>
+<text x="80" y="324.0" font-size="14" fill="#8B919B" text-anchor="end">12x</text>
+<line x1="90" y1="280.0" x2="560" y2="280.0" stroke="#262B33" stroke-width="1"/>
+<text x="80" y="285.0" font-size="14" fill="#8B919B" text-anchor="end">16x</text>
+<text x="132.7" y="458" font-size="14" fill="#8B919B" text-anchor="middle">50%</text>
+<text x="303.6" y="458" font-size="14" fill="#8B919B" text-anchor="middle">70%</text>
+<text x="389.1" y="458" font-size="14" fill="#8B919B" text-anchor="middle">80%</text>
+<text x="474.5" y="458" font-size="14" fill="#8B919B" text-anchor="middle">90%</text>
+<text x="517.3" y="458" font-size="14" fill="#8B919B" text-anchor="middle">95%</text>
+<polyline points="132.7,416.5 303.6,404.8 389.1,390.2 474.5,348.2 517.3,281.9" fill="none" stroke="#FF5A4E" stroke-width="2.5"/>
+<circle cx="132.7" cy="416.5" r="4" fill="#FF5A4E"/>
+<circle cx="303.6" cy="404.8" r="4" fill="#FF5A4E"/>
+<circle cx="389.1" cy="390.2" r="4" fill="#FF5A4E"/>
+<circle cx="474.5" cy="348.2" r="4" fill="#FF5A4E"/>
+<circle cx="517.3" cy="281.9" r="4" fill="#FF5A4E"/>
+<polyline points="132.7,426.2 303.6,426.2 389.1,425.3 474.5,423.3 517.3,419.4" fill="none" stroke="#3DD6B5" stroke-width="2.5"/>
+<circle cx="132.7" cy="426.2" r="4" fill="#3DD6B5"/>
+<circle cx="303.6" cy="426.2" r="4" fill="#3DD6B5"/>
+<circle cx="389.1" cy="425.3" r="4" fill="#3DD6B5"/>
+<circle cx="474.5" cy="423.3" r="4" fill="#3DD6B5"/>
+<circle cx="517.3" cy="419.4" r="4" fill="#3DD6B5"/>
+<text x="462.5" y="353.2" font-size="14" fill="#FF5A4E" text-anchor="end">1 worker</text>
+<text x="527.3" y="409.4" font-size="14" fill="#3DD6B5" text-anchor="end">16 workers</text>
+<text x="600" y="290" font-size="14" fill="#ECE8E1" font-weight="700">Latency is not linear in load.</text>
+<text x="600" y="310" font-size="14" fill="#8B919B">One worker: 2.0x its work time at</text>
+<text x="600" y="330" font-size="14" fill="#8B919B">50% busy, 9.0x at 90%, 15.8x at 95%.</text>
+<text x="600" y="362" font-size="14" fill="#ECE8E1" font-weight="700">A pool of 16 hides most of it.</text>
+<text x="600" y="382" font-size="14" fill="#8B919B">16 workers: 1.0x at 70%, 1.3x at 90%,</text>
+<text x="600" y="402" font-size="14" fill="#8B919B">and the p99 still climbs, 4.6x to 5.8x.</text>
+<text x="600" y="434" font-size="14" fill="#ECE8E1" font-weight="700">So plan for peak at 70%.</text>
+<text x="600" y="454" font-size="14" fill="#8B919B">The spare 30% absorbs a burst, or a</text>
+<text x="600" y="474" font-size="14" fill="#8B919B">lost server, before the queue grows.</text>
+</g></svg>
