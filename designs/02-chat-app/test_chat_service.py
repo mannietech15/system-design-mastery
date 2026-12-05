@@ -154,6 +154,12 @@ class PhoneTest(unittest.TestCase):
                     self.assertEqual(phone.shown["team"], service.history(user, "team"))
                     self.assertEqual(len(service.inboxes[user]), 0)
 
+    def test_negative_after_seq_raises(self) -> None:
+        service, _ = make_service()
+        service.send("ana", "team", "hello", "m1", "chat-1")
+        with self.assertRaises(ValueError):
+            service.history("ana", "team", after_seq=-1)
+
 
 if __name__ == "__main__":
     unittest.main()

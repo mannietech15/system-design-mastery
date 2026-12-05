@@ -136,6 +136,12 @@ class SnapshotTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             SnapshotStore(every=0)
 
+    def test_negative_after_version_raises(self) -> None:
+        store = EventStore()
+        store.append("a", "Opened", 0, 0)
+        with self.assertRaises(ValueError):
+            store.read("a", after_version=-1)
+
 
 if __name__ == "__main__":
     unittest.main()

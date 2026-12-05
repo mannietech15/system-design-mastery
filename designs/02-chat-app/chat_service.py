@@ -106,6 +106,8 @@ class ChatService:
 
     def history(self, user: str, conversation: str, after_seq: int = 0) -> list[ChatMessage]:
         """Messages after `after_seq`, in order. How a phone catches up after any gap."""
+        if after_seq < 0:
+            raise ValueError(f"after_seq must be >= 0, got {after_seq}")
         self._check_member(user, conversation)
         return self._logs[conversation][after_seq:]
 

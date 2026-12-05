@@ -61,6 +61,8 @@ class EventStore:
         return event
 
     def read(self, stream: str, after_version: int = 0) -> list[Event]:
+        if after_version < 0:
+            raise ValueError(f"after_version must be >= 0, got {after_version}")
         return list(self._streams.get(stream, [])[after_version:])
 
 
