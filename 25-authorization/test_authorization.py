@@ -113,25 +113,45 @@ class EveryRequestTest(unittest.TestCase):
         # The property the chapter teaches: no endpoint grants anything the policy doesn't.
         users = [ALICE, BOB, ADMIN, EVE, EVE_ADMIN]
         rng = random.Random(5)
+
         for owner, reader in itertools.product(users, repeat=2):
-            api = DocumentAPI(SequentialCodes())
-            doc_id = api.create(owner, "doc")
-            if reader.org == owner.org and reader != owner and rng.random() < 0.5:
-                api.share(owner, doc_id, reader)
-            doc = api._docs[doc_id]
+            share_reader = (
+                reader.org == owner.org
+                and reader != owner
+                and rng.random() < 0.5
+            )
+
             for user, action in itertools.product(users, ACTIONS):
+                # A fresh document prevents deletion from affecting later tests.
+                api = DocumentAPI(SequentialCodes())
+                doc_id = api.create(owner, "doc")
+
+                if share_reader:
+                    api.share(owner, doc_id, reader)
+
+                doc = api._docs[doc_id]
                 expected = is_allowed(user, action, doc)
-                endpoint = {"read": lambda: api.read(user, doc_id),
-                            "edit": lambda: api.edit(user, doc_id, "doc"),
-                            "share": lambda: api.share(user, doc_id, owner),
-                            "delete": lambda: api._load(user, "delete", doc_id)}[action]
+
+                endpoint = {
+                    "read": lambda: api.read(user, doc_id),
+                    "edit": lambda: api.edit(user, doc_id, "doc"),
+                    "share": lambda: api.share(user, doc_id, owner),
+                    "delete": lambda: api.delete(user, doc_id),
+                }[action]
+
                 with self.subTest(owner=owner.id, user=user.id, action=action):
                     if expected:
                         endpoint()
-                    elif is_allowed(user, "read", doc):
-                        self.assertRaises(Forbidden, endpoint)
+                        if action == "delete":
+                            self.assertEqual(len(api), 0)
                     else:
-                        self.assertRaises(NotFound, endpoint)
+                        if is_allowed(user, "read", doc):
+                            self.assertRaises(Forbidden, endpoint)
+                        else:
+                            self.assertRaises(NotFound, endpoint)
+
+                        if action == "delete":
+                            self.assertEqual(len(api), 1)
 
     def test_the_list_endpoint_returns_exactly_what_the_user_may_read(self) -> None:
         api = DocumentAPI(SequentialCodes())
