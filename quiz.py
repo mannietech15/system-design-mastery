@@ -58,6 +58,9 @@ def run(selection: str, rng: random.Random, ask_input: Callable[[str], str] = in
 
 
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        sys.exit(0)
     selection = sys.argv[1].zfill(2) if len(sys.argv) > 1 and sys.argv[1] != "all" else (
         "all" if len(sys.argv) > 1 else "random")
     try:
@@ -65,7 +68,7 @@ def main() -> None:
     except (KeyboardInterrupt, EOFError):
         print("\nbye")
     except ValueError as error:
-        print(error)
+        print(f"{error} (run with --help for usage)")
 
 
 if __name__ == "__main__":

@@ -5,11 +5,14 @@ Run from the repo root:  python -m unittest discover tests
 
 from __future__ import annotations
 
+import contextlib
+import io
 import random
 import sys
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -62,6 +65,26 @@ class QuizRunTest(unittest.TestCase):
     def test_unknown_chapter_raises(self) -> None:
         with self.assertRaises(ValueError):
             quiz.run("99", random.Random(1))
+
+
+class QuizCliTest(unittest.TestCase):
+    def test_help_flag_prints_usage_and_exits_zero(self) -> None:
+        for flag in ("-h", "--help"):
+            with self.subTest(flag=flag):
+                buf = io.StringIO()
+                with mock.patch.object(sys, "argv", ["quiz.py", flag]):
+                    with contextlib.redirect_stdout(buf):
+                        with self.assertRaises(SystemExit) as ctx:
+                            quiz.main()
+                self.assertEqual(ctx.exception.code, 0)
+                self.assertIn("python quiz.py", buf.getvalue())
+
+    def test_unknown_argument_mentions_help(self) -> None:
+        buf = io.StringIO()
+        with mock.patch.object(sys, "argv", ["quiz.py", "--unknown"]):
+            with contextlib.redirect_stdout(buf):
+                quiz.main()
+        self.assertIn("--help", buf.getvalue())
 
 
 if __name__ == "__main__":
