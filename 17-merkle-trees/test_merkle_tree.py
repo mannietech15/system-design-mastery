@@ -30,6 +30,18 @@ class RootTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             MerkleTree([])
 
+    def test_tree_is_independent_of_the_callers_list(self) -> None:
+        original = data(4)
+        expected_leaves = list(original)
+        tree = MerkleTree(original)
+        expected_root = tree.root
+
+        original[2] = b"changed"
+
+        self.assertEqual(tree.leaves, expected_leaves)
+        self.assertEqual(tree.root, expected_root)
+        self.assertEqual(tree.diff(MerkleTree(expected_leaves)), [])
+
 
 class DiffTest(unittest.TestCase):
     def test_finds_exactly_the_changed_leaves(self) -> None:

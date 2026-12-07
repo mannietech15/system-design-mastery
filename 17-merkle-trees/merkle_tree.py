@@ -44,7 +44,8 @@ class MerkleTree:
     def __init__(self, leaves: list[bytes]) -> None:
         if not leaves:
             raise ValueError("a Merkle tree needs at least one leaf")
-        self.leaves = leaves
+        # Keep cached hashes consistent if the caller later edits their input list.
+        self.leaves = list(leaves)
         self._cache: dict[tuple[int, int], bytes] = {}
         self.comparisons = 0  # hash comparisons made by the last diff()
 
