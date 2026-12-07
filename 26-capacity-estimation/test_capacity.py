@@ -103,6 +103,16 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual(workers_needed(100, 0.1, 0.5), 20)
         self.assertEqual(workers_needed(100, 0.1, 0.7), 15)  # 14.29 workers: you can't run 0.29
 
+    def test_workers_needed_uses_exact_decimal_inputs(self) -> None:
+        for args, expected in (
+            ((7, 0.1, 0.7), 1),
+            ((14, 0.1, 0.7), 2),
+            ((3, 0.2, 0.6), 1),
+            ((1, 0.7000000000000001, 0.7), 2),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(workers_needed(*args), expected)
+
     def test_planned_workers_really_run_near_the_target(self) -> None:
         workers = workers_needed(1_000, 0.02, 0.7)
         stats = simulate_servers(1_000, 0.02, workers, 20_000, random.Random(6))
