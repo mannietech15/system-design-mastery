@@ -38,11 +38,11 @@ At 7,716 redirects a second taking 20 ms each, 7,716 x 0.020 = 154 requests are 
 
 All in [capacity.py](capacity.py):
 
-- [`estimate`](capacity\.py#L57-L69) is the arithmetic. With `rough=True` it rounds every input with [`round_to_one_digit`](capacity\.py#L49-L54) and uses the 100,000-second day and the 400-day year ([line 67](capacity\.py#L67)), so the demo can measure how much the shortcuts cost.
-- [`simulate_servers`](capacity\.py#L81-L117) is a simulation: requests arrive at random times and take a random time each (exponential distributions, the textbook model for independent users), and wait first come, first served for the next free worker. A heap holds when each worker becomes free.
-- The same function counts requests in flight straight from the arrival and finish events, without using Little's Law, so the demo can test the law against an independent measurement. It counts only while traffic is steady ([line 104](capacity\.py#L104)): it skips the first 10% of the run, which starts empty, and stops at the last arrival, after which the queue only drains. Measured over a whole run that starts and ends empty, the law is true by arithmetic, and the test would prove nothing.
-- [`workers_needed`](capacity\.py#L120-L126) is Little's Law plus headroom: `ceil(peak QPS x seconds per request / target utilization)`. It rounds up, because you can't run 0.29 of a server.
-- [`human`](capacity\.py#L129-L142) prints numbers in the units people say aloud: 3.9 K, 3.0 TB.
+- [`estimate`](capacity\.py#L58-L70) is the arithmetic. With `rough=True` it rounds every input with [`round_to_one_digit`](capacity\.py#L50-L55) and uses the 100,000-second day and the 400-day year ([line 67](capacity\.py#L68)), so the demo can measure how much the shortcuts cost.
+- [`simulate_servers`](capacity\.py#L82-L118) is a simulation: requests arrive at random times and take a random time each (exponential distributions, the textbook model for independent users), and wait first come, first served for the next free worker. A heap holds when each worker becomes free.
+- The same function counts requests in flight straight from the arrival and finish events, without using Little's Law, so the demo can test the law against an independent measurement. It counts only while traffic is steady ([line 104](capacity\.py#L105)): it skips the first 10% of the run, which starts empty, and stops at the last arrival, after which the queue only drains. Measured over a whole run that starts and ends empty, the law is true by arithmetic, and the test would prove nothing.
+- [`workers_needed`](capacity\.py#L121-L132) is Little's Law plus headroom: `ceil(peak QPS x seconds per request / target utilization)`. It rounds up, because you can't run 0.29 of a server.
+- [`human`](capacity\.py#L135-L148) prints numbers in the units people say aloud: 3.9 K, 3.0 TB.
 
 ## Run it
 
