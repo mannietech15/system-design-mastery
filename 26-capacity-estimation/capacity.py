@@ -24,6 +24,7 @@ import heapq
 import math
 import random
 from dataclasses import dataclass
+from fractions import Fraction
 
 SECONDS_PER_DAY = 86_400
 ROUGH_SECONDS_PER_DAY = 100_000  # the interview shortcut: about 10^5, easy to divide by
@@ -123,7 +124,12 @@ def workers_needed(peak_qps: float, seconds_per_request: float,
     adds headroom, because queues grow fast as workers approach 100% busy (see the demo)."""
     if peak_qps <= 0 or seconds_per_request <= 0 or not 0 < target_utilization <= 1:
         raise ValueError("need peak_qps > 0, seconds_per_request > 0, 0 < utilization <= 1")
-    return math.ceil(peak_qps * seconds_per_request / target_utilization)
+    # Use the written decimal values so a whole-number result cannot round up
+    # to an extra worker, while a result genuinely above the boundary still can.
+    qps, service_time, utilization = (
+        Fraction(str(value)) for value in (peak_qps, seconds_per_request, target_utilization)
+    )
+    return math.ceil(qps * service_time / utilization)
 
 
 def human(value: float, unit: str = "") -> str:
