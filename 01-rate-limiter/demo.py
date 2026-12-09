@@ -28,9 +28,9 @@ class SimulatedClock:
 
 def generate_traffic() -> list[float]:
     """100 request timestamps: 30 fired at the same instant, then 70 scattered at random."""
-    random.seed(42)  # fixed seed, so the output matches the README exactly
+    rng = random.Random(42)  # fixed seed, so the output matches the README exactly
     burst = [0.0] * 30  # e.g. a client retrying 30 failed calls at once
-    rest = [round(random.uniform(0.5, DURATION_SECONDS), 3) for _ in range(70)]
+    rest = [round(rng.uniform(0.5, DURATION_SECONDS), 3) for _ in range(70)]
     return sorted(burst + rest)
 
 

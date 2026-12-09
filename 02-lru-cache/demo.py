@@ -35,10 +35,10 @@ def skewed_requests() -> list[str]:
     Key number n is requested with weight 1/n (a "Zipf" distribution), a common model for
     web pages, products and videos.
     """
-    random.seed(42)  # fixed seed, so the output matches the README exactly
+    rng = random.Random(42)  # fixed seed, so the output matches the README exactly
     keys = [f"k{n}" for n in range(1, KEYS + 1)]
     weights = [1 / n for n in range(1, KEYS + 1)]
-    return random.choices(keys, weights=weights, k=REQUESTS)
+    return rng.choices(keys, weights=weights, k=REQUESTS)
 
 
 def main() -> None:

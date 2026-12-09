@@ -67,9 +67,9 @@ def main() -> None:
 
     clicks_shortener = URLShortener(SequentialCodes(), cache_capacity=50)
     codes = fill(clicks_shortener)
-    random.seed(7)
+    click_rng = random.Random(7)
     weights = [1 / rank for rank in range(1, LINKS + 1)]  # a few links go viral
-    for code in random.choices(codes, weights=weights, k=CLICKS):
+    for code in click_rng.choices(codes, weights=weights, k=CLICKS):
         clicks_shortener.resolve(code)
     reads = clicks_shortener.store_reads
     print(f"[3/3] {CLICKS:,} clicks, popular links clicked far more, LRU cache of 50 in front")
