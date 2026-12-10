@@ -22,7 +22,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FOLDER = re.compile(r"^\d{2}-[a-z0-9-]+$")
-EXPERIMENT = re.compile(r"<!-- predict: (.+?) => (.+?) -->\s*```text\n(.*?)```", re.DOTALL)
+PREDICT_MARKER = "<!-- predict:"
+# Keep the marker on one line so a malformed marker cannot consume the next one.
+EXPERIMENT = re.compile(r"<!-- predict: ([^\n]+?) => ([^\n]+?) -->\s*```text\n(.*?)```", re.DOTALL)
 # Run the changed source as if it were demo.py itself, so its imports and paths still work.
 RUNNER = ("import sys; sys.path.insert(0, '.'); source = sys.stdin.read(); "
           "exec(compile(source, 'demo.py', 'exec'), "
@@ -48,10 +50,19 @@ def run_changed_demo(folder: Path, old: str, new: str) -> str:
 def check_folder(folder: Path) -> tuple[int, list[str]]:
     """(experiments found, problems) for one chapter or design."""
     readme = folder / "README.md"
-    experiments = EXPERIMENT.findall(readme.read_text(encoding="utf-8"))
+    text = readme.read_text(encoding="utf-8")
+    experiments = EXPERIMENT.findall(text)
+    markers = text.count(PREDICT_MARKER)
     problems = []
     name = folder.relative_to(REPO_ROOT).as_posix()
+    readme_name = f"{name}/README.md"
+    if markers != len(experiments):
+        problems.append(f"{readme_name}: found {markers} prediction marker(s), but only "
+                        f"{len(experiments)} matched a marker followed by a text block")
     for old, new, expected in experiments:
+        if not expected.strip():
+            problems.append(f"{readme_name}: {new}: the prediction answer has no non-blank lines")
+            continue
         try:
             output = {line.strip() for line in run_changed_demo(folder, old, new).splitlines()}
         except (ValueError, RuntimeError) as error:
