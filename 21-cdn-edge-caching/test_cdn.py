@@ -42,6 +42,28 @@ class CacheKeyTest(unittest.TestCase):
         self.assertNotEqual(raw_key("https://s.example/p?a=1&b=2"),
                             raw_key("https://s.example/p?b=2&a=1"))
 
+    def test_scheme_host_and_default_port_do_not_split_the_key(self) -> None:
+        # Regression for #44: these are the same URL, so they must share a cache entry.
+        plain = normalized_key("https://shop.example/a")
+        mixed_case = normalized_key("https://Shop.Example/a")
+        default_port = normalized_key("https://shop.example:443/a")
+        self.assertEqual(plain, mixed_case)
+        self.assertEqual(plain, default_port)
+
+    def test_the_path_still_keeps_its_case(self) -> None:
+        self.assertNotEqual(normalized_key("https://shop.example/A"),
+                            normalized_key("https://shop.example/a"))
+
+    def test_a_non_default_port_still_matters(self) -> None:
+        self.assertNotEqual(normalized_key("https://shop.example/a"),
+                            normalized_key("https://shop.example:8443/a"))
+
+    def test_ipv6_hosts_keep_their_brackets(self) -> None:
+        # [::1]:8080 is host ::1 on port 8080; [::1:8080] is a different host on port 80.
+        self.assertNotEqual(normalized_key("http://[::1]:8080/p"),
+                            normalized_key("http://[::1:8080]/p"))
+        self.assertEqual(normalized_key("http://[::1]:80/p"), normalized_key("http://[::1]/p"))
+
 
 class EdgeTest(unittest.TestCase):
     def test_first_request_misses_then_hits_while_fresh(self) -> None:

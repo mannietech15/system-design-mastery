@@ -27,6 +27,7 @@ from typing import Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "fbclid", "gclid"}
+DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
 def raw_key(url: str) -> str:
@@ -38,13 +39,22 @@ def normalized_key(url: str) -> str:
     """Drop tracking parameters and sort the rest: same page, same key.
 
     keep_blank_values: `?download` is a real parameter. Dropping it would give that URL the
-    same key as the plain one, and the edge would serve one response for both."""
+    same key as the plain one, and the edge would serve one response for both.
+
+    scheme and host are case-insensitive (RFC 3986 6.2.2.1), and a port that matches the
+    scheme's default is the same as no port at all (RFC 3986 6.2.3), so both are normalized
+    here too: otherwise "Shop.Example" and "shop.example" would split the cache."""
     parts = urlsplit(url)
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower()
+    if ":" in host:  # IPv6: keep the brackets, or [::1]:8080 and [::1:8080] (two servers)
+        host = f"[{host}]"  # would both become ::1:8080 and share one key
+    netloc = host if parts.port in (None, DEFAULT_PORTS.get(scheme)) else f"{host}:{parts.port}"
     # Sort by name only. sorted() is stable, so a repeated parameter keeps its values in the
     # order sent: ?sort=price&sort=date may be a different page from ?sort=date&sort=price.
     query = sorted(((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
                     if k not in TRACKING_PARAMS), key=lambda pair: pair[0])
-    return f"{parts.scheme}://{parts.netloc}{parts.path}?{urlencode(query)}"
+    return f"{scheme}://{netloc}{parts.path}?{urlencode(query)}"
 
 
 class Origin:
