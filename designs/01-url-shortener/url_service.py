@@ -86,7 +86,8 @@ class URLService:
     """The whole shortener: rate limiting, code generation, caching and the database."""
 
     def __init__(self, cache: CacheCluster, codes: RandomCodes, burst: int,
-                 rate_per_second: float, clock: Callable[[], float]) -> None:
+                 rate_per_second: float, clock: Callable[[], float],
+                 sweep_every: int = 1000) -> None:
         if burst < 1:
             raise ValueError(f"burst must be >= 1, got {burst}")
         if rate_per_second <= 0:
@@ -95,19 +96,44 @@ class URLService:
         self.codes = codes
         self._burst, self._rate, self._clock = burst, rate_per_second, clock
         self._buckets: dict[str, TokenBucket] = {}  # one per client, created on first request
+        self._last_seen: dict[str, float] = {}  # same keys as _buckets: last _admit() per client
+        self._sweep_every = sweep_every
+        self._requests_since_sweep = 0
         self._database: dict[str, str] = {}  # stands in for the real database: code -> URL
         self.database_reads = 0
         self.rejected = 0
 
+    @property
+    def tracked_clients(self) -> int:
+        """How many clients currently have a bucket. For tests and monitoring only."""
+        return len(self._buckets)
+
     def _admit(self, client: str) -> None:
         # The limiter runs before any other work, so a flood costs us one bucket check per
         # request instead of a database read. Real systems key this on API key or IP address.
+        now = self._clock()
         bucket = self._buckets.get(client)
         if bucket is None:
             bucket = self._buckets[client] = TokenBucket(self._burst, self._rate, self._clock)
+        self._last_seen[client] = now
+        self._requests_since_sweep += 1
+        if self._requests_since_sweep >= self._sweep_every:
+            self._forget_idle_clients(now)
+            self._requests_since_sweep = 0
         if not bucket.allow():
             self.rejected += 1
             raise RateLimited(client, bucket.retry_after())
+
+    def _forget_idle_clients(self, now: float) -> None:
+        # A bucket that has been idle for burst / rate seconds is already back at full
+        # capacity: dropping it changes no future decision, a brand-new bucket would refill
+        # to the exact same state. The client just touched above is never idle, so it's safe
+        # to sweep from inside _admit without ever dropping the caller's own bucket.
+        idle_after = self._burst / self._rate
+        idle = [c for c, seen in self._last_seen.items() if now - seen >= idle_after]
+        for client in idle:
+            del self._buckets[client]
+            del self._last_seen[client]
 
     def shorten(self, client: str, url: str) -> str:
         self._admit(client)

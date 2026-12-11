@@ -91,6 +91,64 @@ class RateLimitTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 make_service(rate=bad_rate)
 
+    def test_idle_clients_buckets_are_forgotten(self) -> None:
+        # Regression for #32: a bucket for a client that never comes back must not live
+        # forever. sweep_every=1 sweeps on every call, so one idle client past its own
+        # refill time is forgotten as soon as a different client makes the next request.
+        clock = FakeClock()
+        cluster = CacheCluster(["cache-0"], 100, "ring")
+        service = URLService(cluster, RandomCodes(7, random.Random(1)), burst=3,
+                             rate_per_second=1.0, clock=clock, sweep_every=1)
+        with self.assertRaises(KeyError):  # an unknown code is a 404, but alice is counted
+            service.redirect("alice", "nope")
+        self.assertEqual(service.tracked_clients, 1)
+        clock.now += 3.0  # alice's bucket is now fully refilled: safe to forget
+        with self.assertRaises(KeyError):
+            service.redirect("bob", "nope")  # a different client triggers the sweep
+        self.assertEqual(service.tracked_clients, 1)  # alice gone, bob's bucket remains
+
+    def test_a_client_returning_after_a_long_gap_gets_the_same_answers(self) -> None:
+        # Forgetting an idle bucket must change no decision: a client swept away, then
+        # returning, must see exactly what a never-swept bucket would have given it.
+        with_sweep, clock_a = make_service(burst=3, rate=1.0)
+        with_sweep._sweep_every = 1
+        without_sweep, clock_b = make_service(burst=3, rate=1.0)
+        without_sweep._sweep_every = 10 ** 9  # effectively never sweeps
+
+        for service, clock in ((with_sweep, clock_a), (without_sweep, clock_b)):
+            service.shorten("alice", "https://example.com/a")
+            service.shorten("alice", "https://example.com/a")
+            service.shorten("alice", "https://example.com/a")  # alice's burst of 3 used up
+            clock.now += 10.0  # long gap: far past alice's burst / rate = 3 seconds
+            service.shorten("bob", "https://example.com/b")  # unrelated request, may sweep
+
+        self.assertEqual(with_sweep.tracked_clients, 1)  # alice was swept, bob remains
+        self.assertEqual(without_sweep.tracked_clients, 2)  # nothing ever swept
+
+        # Same outcome for alice either way: the 10-second gap fully refilled her bucket,
+        # swept or not, so she gets a fresh burst of 3 again, then the 4th is refused.
+        for service in (with_sweep, without_sweep):
+            service.shorten("alice", "https://example.com/c")
+            service.shorten("alice", "https://example.com/c")
+            service.shorten("alice", "https://example.com/c")
+            with self.assertRaises(RateLimited):
+                service.shorten("alice", "https://example.com/c")
+
+
+    def test_a_client_back_before_a_full_refill_is_still_limited(self) -> None:
+        # The other side of the boundary: a bucket that is not yet full must NOT be swept,
+        # or the client would get a fresh burst early and the limiter would let too much in.
+        service, clock = make_service(burst=3, rate=1.0)
+        service._sweep_every = 1
+        for _ in range(3):
+            service.shorten("alice", "https://example.com/a")  # alice's burst of 3 used up
+        clock.now += 1.5  # half of burst / rate = 3 s: 1.5 tokens back, not 3
+        service.shorten("bob", "https://example.com/b")  # sweeps, but must keep alice
+        self.assertEqual(service.tracked_clients, 2)
+        service.shorten("alice", "https://example.com/c")  # her 1 whole token
+        with self.assertRaises(RateLimited):
+            service.shorten("alice", "https://example.com/c")
+
 
 class CacheClusterTest(unittest.TestCase):
     def test_settings_are_checked(self) -> None:
