@@ -6,7 +6,7 @@
 <text class="title" x="54" y="104" font-size="60" letter-spacing="-1" fill="#ECE8E1">system-design-mastery</text>
 <rect x="58" y="124" width="96" height="5" fill="#FFB224"/>
 <text x="58" y="166" font-size="23" fill="#ECE8E1">Learn system design by running it.</text>
-<text x="58" y="198" font-size="16" fill="#8B919B">25 runnable chapters / standard library only / every number comes from a real run</text>
+<text x="58" y="198" font-size="16" fill="#8B919B">26 runnable chapters / standard library only / every number comes from a real run</text>
 <defs><pattern id="g" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.1" fill="#1A1F27"/></pattern></defs>
 <rect x="40" y="222" width="1200" height="372" rx="14" fill="#0F1216" stroke="#2A313B" stroke-width="1.5"/>
 <rect x="40" y="222" width="1200" height="372" rx="14" fill="url(#g)"/>
