@@ -64,6 +64,29 @@ class CacheKeyTest(unittest.TestCase):
                             normalized_key("http://[::1:8080]/p"))
         self.assertEqual(normalized_key("http://[::1]:80/p"), normalized_key("http://[::1]/p"))
 
+    def test_empty_root_path_matches_slash_for_http_and_https(self) -> None:
+        # Regression for #92: RFC 3986 6.2.3 treats these four root URIs as equivalent.
+        expected = normalized_key("http://example.com/")
+        for url in (
+            "http://example.com",
+            "http://example.com/",
+            "http://example.com:/",
+            "http://example.com:80/",
+        ):
+            self.assertEqual(normalized_key(url), expected)
+        self.assertEqual(normalized_key("https://example.com"),
+                         normalized_key("https://example.com/"))
+        self.assertEqual(normalized_key("https://example.com?a=1"),
+                         normalized_key("https://example.com/?a=1"))
+        # Only http/https normalize an empty path to "/".
+        self.assertNotEqual(normalized_key("ftp://example.com"),
+                            normalized_key("ftp://example.com/"))
+
+    def test_trailing_slash_on_non_root_path_still_matters(self) -> None:
+        # Non-empty paths with and without a trailing slash can be different pages.
+        self.assertNotEqual(normalized_key("http://example.com/a"),
+                            normalized_key("http://example.com/a/"))
+
 
 class EdgeTest(unittest.TestCase):
     def test_first_request_misses_then_hits_while_fresh(self) -> None:
