@@ -29,9 +29,9 @@ The result: adding the Nth server moves about 1/N of the keys, all of them *to* 
 All in [consistent_hashing.py](consistent_hashing.py):
 
 - [`stable_hash`](consistent_hashing.py#L30-L34): MD5 as a 128-bit integer.
-- [`add_node`](consistent_hashing.py#L61-L74): hashes `node#vnodeI` for each virtual node and inserts it into two parallel sorted lists: positions, and the node owning each one.
-- [`_first_index`](consistent_hashing.py#L84-L89): a binary search (`bisect_right`) for the first point after the key, so a lookup is O(log number-of-points). The `% len(...)` wraps past the last point back to the first; that's the "ring".
-- [`nodes_for`](consistent_hashing.py#L95-L115): picks the servers that hold *copies* of a key. It keeps walking clockwise and skips points owned by a server it already picked. Without the skip, two neighbouring virtual nodes of the same machine could both "hold a copy", and losing that one machine would lose every copy.
+- [`add_node`](consistent_hashing.py#L70-L83): hashes `node#vnodeI` for each virtual node and inserts it into two parallel sorted lists: positions, and the node owning each one.
+- [`_first_index`](consistent_hashing.py#L93-L98): a binary search (`bisect_right`) for the first point after the key, so a lookup is O(log number-of-points). The `% len(...)` wraps past the last point back to the first; that's the "ring".
+- [`nodes_for`](consistent_hashing.py#L104-L124): picks the servers that hold *copies* of a key. It keeps walking clockwise and skips points owned by a server it already picked. Without the skip, two neighbouring virtual nodes of the same machine could both "hold a copy", and losing that one machine would lose every copy.
 
 ## Run it
 
