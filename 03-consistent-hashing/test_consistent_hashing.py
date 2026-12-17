@@ -112,6 +112,14 @@ class HashRingTest(unittest.TestCase):
         ring.add_node("b")  # the name is still free
         self.assertEqual(set(ring.nodes_for("k", 2)), {"a", "b"})
 
+    def test_vnodes_per_node_must_be_a_whole_number(self) -> None:
+        # 2.5 used to be accepted, then the first add_node failed halfway and left a ghost node.
+        for bad in (2.5, True, False, "3", 0, -1):
+            with self.subTest(vnodes_per_node=bad):
+                with self.assertRaises(ValueError) as caught:
+                    HashRing(vnodes_per_node=bad)
+                self.assertIn(repr(bad), str(caught.exception))
+
     def test_nodes_for_raises_instead_of_hanging_on_a_broken_ring(self) -> None:
         # Bypass add_node to fake the old bug's state: a node listed with no points.
         ring = ring_with(["a"], vnodes=10)

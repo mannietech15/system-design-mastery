@@ -45,8 +45,17 @@ class HashRing:
     """Maps keys to nodes so that adding or removing a node moves as few keys as possible."""
 
     def __init__(self, vnodes_per_node: int = 100) -> None:
-        if vnodes_per_node < 1:
-            raise ValueError(f"vnodes_per_node must be >= 1, got {vnodes_per_node}")
+        # Check the type here, not later: a float like 2.5 would only fail inside add_node's
+        # range(), after the node was recorded, leaving a ghost node that owns no points.
+        # bool is a subclass of int, so True would otherwise pass as 1.
+        if (
+            not isinstance(vnodes_per_node, int)
+            or isinstance(vnodes_per_node, bool)
+            or vnodes_per_node < 1
+        ):
+            raise ValueError(
+                f"vnodes_per_node must be a whole number >= 1, got {vnodes_per_node!r}"
+            )
         self.vnodes_per_node = vnodes_per_node
         # Two parallel lists kept sorted by position: _positions[i] is owned by _owners[i].
         # Sorted, so "first point clockwise from here" is a binary search: O(log n).
