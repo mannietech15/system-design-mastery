@@ -96,8 +96,11 @@ class PaymentService:
 
     def pay(self, order: str, amount: int, idempotency_key: str) -> str:
         """POST /payments. Returns the payment ID; a retry with the same key gets the same one."""
-        if amount <= 0:
-            raise ValueError(f"amount must be positive, got {amount}")
+        # Whole cents only, checked before anything is recorded: a job for 10.5 would crash the
+        # worker's int() on every redelivery, a poison job that leaves the payment pending
+        # forever. bool is a subclass of int, so True would otherwise pass as 1 cent.
+        if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
+            raise ValueError(f"amount must be a positive whole number of cents, got {amount!r}")
         if not self.api_keys:
             return self._create(order, amount)
         return self._requests.handle(idempotency_key, {"order": order, "amount": amount},

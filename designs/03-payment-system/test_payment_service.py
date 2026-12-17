@@ -82,6 +82,21 @@ class ApiTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 service.pay("order-1", amount, "key-1")
 
+    def test_amounts_must_be_whole_cents_and_leave_nothing_behind(self) -> None:
+        # 10.5 used to be accepted, then crashed the worker on every redelivery of its job.
+        for api_keys in (True, False):
+            service, _, _ = make(api_keys=api_keys)
+            for amount in (10.5, True, "500"):
+                with self.subTest(api_keys=api_keys, amount=amount):
+                    with self.assertRaises(ValueError) as caught:
+                        service.pay("order-1", amount, "key-1")
+                    self.assertIn(repr(amount), str(caught.exception))
+                    self.assertEqual(service.order_of, {})
+                    self.assertEqual(service.ledger.read("pay_1"), [])
+                    self.assertEqual(len(service.jobs), 0)
+            # The refused call stored nothing under the key, so it is still free to use.
+            self.assertEqual(service.pay("order-1", 1050, "key-1"), "pay_1")
+
 
 class WorkerTest(unittest.TestCase):
     def test_a_payment_is_charged_recorded_and_acked(self) -> None:
