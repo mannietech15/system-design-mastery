@@ -68,6 +68,34 @@ class Propagation(unittest.TestCase):
             tracer.finish(root, 2)
         self.assertEqual(sorted(len(t) for t in traces(tracer.spans).values()), [2, 2, 2])
 
+    def test_finish_records_end_error_and_sampled_span(self) -> None:
+        tracer = Tracer(random.Random(1))
+        api = tracer.start("api", None, 1.0)
+        tracer.finish(api, 3.5, error=True)
+        self.assertEqual(api.end, 3.5)
+        self.assertTrue(api.error)
+        self.assertEqual(tracer.spans, [api])
+
+    def test_finishing_a_span_twice_raises_without_recording_or_modifying_it(self) -> None:
+        # Regression for #93: a second finish used to duplicate the span and break critical_path.
+        tracer = Tracer(random.Random(1))
+        api = tracer.start("api", None, 0.0)
+        db = tracer.start("db", api.context, 1.0)
+        tracer.finish(db, 2.0)
+        tracer.finish(api, 3.0)
+        with self.assertRaises(ValueError):
+            tracer.finish(api, 9.0, error=True)
+        self.assertEqual(len(tracer.spans), 2)
+        self.assertEqual((api.end, api.error), (3.0, False))
+        self.assertEqual([s.service for s in critical_path(tracer.spans)], ["api", "db"])
+        # Unsampled spans also reject a second finish.
+        unsampled = Tracer(random.Random(1), sample_rate=0.0)
+        span_u = unsampled.start("api", None, 0.0)
+        unsampled.finish(span_u, 1.0)
+        with self.assertRaises(ValueError):
+            unsampled.finish(span_u, 2.0, error=True)
+        self.assertEqual((span_u.end, span_u.error), (1.0, False))
+
 
 class CriticalPath(unittest.TestCase):
     def test_sequential_stages_and_parallel_calls(self) -> None:

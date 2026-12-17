@@ -62,6 +62,7 @@ class Span:
     start: float
     end: float = 0.0
     error: bool = False
+    finished: bool = False  # single use: a finished span is immutable and recorded once
 
     @property
     def context(self) -> SpanContext:
@@ -92,7 +93,10 @@ class Tracer:
         return Span(service, parent.trace_id, span_id, parent.span_id, parent.sampled, now)
 
     def finish(self, span: Span, now: float, error: bool = False) -> None:
-        span.end, span.error = now, error
+        # Raise on double finish: recording twice breaks traces, and ignoring hides caller bugs.
+        if span.finished:
+            raise ValueError(f"span {span.span_id} was already finished")
+        span.end, span.error, span.finished = now, error, True
         if span.sampled:  # unsampled spans cost almost nothing: they're never sent
             self.spans.append(span)
 
