@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import unittest
 
 from message_queue import Queue, Topic
@@ -86,6 +87,41 @@ class QueueTest(unittest.TestCase):
         self.assertIsNone(queue.receive())  # third attempt: moved instead of delivered
         self.assertEqual((len(queue), len(dlq)), (0, 1))
         self.assertEqual(dlq.receive().id, message_id)  # same id, for tracing
+
+    def test_no_messages_are_lost_when_consumers_crash(self) -> None:
+        for seed in range(200):
+            with self.subTest(seed=seed):
+                rng = random.Random(seed)
+                clock = FakeClock()
+                dlq = Queue("dlq", 10, clock=clock)
+                queue = Queue("q", 10, max_receives=3, dead_letter=dlq, clock=clock)
+                sent = [queue.send(str(i)) for i in range(10)]
+                held = []
+                acknowledged = []
+
+                for _ in range(100):
+                    action = rng.choice(("advance", "receive", "ack", "crash"))
+                    if action == "advance":
+                        clock.now += rng.randint(1, 15)
+                    elif action == "receive":
+                        message = queue.receive()
+                        if message is not None:
+                            held.append(message)
+                    elif held:
+                        # A crash drops the receipt. A late ack may use a stale one.
+                        message = held.pop(rng.randrange(len(held)))
+                        if action == "ack" and queue.delete(message.receipt):
+                            acknowledged.append(message.id)
+
+                # All remaining consumers stop. Let their messages become visible again.
+                clock.now += queue.visibility_timeout
+                while (message := queue.receive()) is not None:
+                    self.assertTrue(queue.delete(message.receipt))
+                    acknowledged.append(message.id)
+                parked = []
+                while (message := dlq.receive()) is not None:
+                    parked.append(message.id)
+                self.assertCountEqual(acknowledged + parked, sent)
 
     def test_bad_configuration_raises(self) -> None:
         dlq = Queue("dlq", 10)
