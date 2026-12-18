@@ -1,0 +1,103 @@
+"""Fail if any Markdown code link (`name` -> file.py#La[-Lb]) no longer points at `name`.
+
+Chapter and design READMEs link to code by line, like [`handle`](idempotency.py#L74-L101).
+When a change adds or removes lines above a definition, those links silently drift.
+Run it from anywhere: python scripts/check_code_links.py
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+# Match backticked-name links to local .py files with a line or line range, e.g.
+# [`Class.method`](file.py#L10-L20) or [`func`](file.py#L10).
+LINK = re.compile(r"\[`([^`]+)`\]\(([^)#\s]+\.py)#L(\d+)(?:-L(\d+))?\)")
+
+
+def _markdown_files(root: Path) -> list[Path]:
+    # Prefer git's tracked files so untracked local notes are ignored; fall back to a
+    # directory walk in non-git folders (such as temporary test directories).
+    if (root / ".git").exists():
+        result = subprocess.run(
+            ["git", "ls-files", "-z", "--", "*.md"],
+            cwd=root, capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+        if result.returncode == 0:
+            return sorted(
+                root / p for p in result.stdout.split("\0") if p and (root / p).is_file()
+            )
+    return sorted(
+        p for p in root.rglob("*.md")
+        if not any(part.startswith(".") for part in p.relative_to(root).parts)
+    )
+
+
+def _definition_line(lines: list[str], start: int) -> str | None:
+    """Return the line at `start`, stepping past decorators directly above a definition."""
+    idx = start - 1
+    while idx < len(lines) and lines[idx].lstrip().startswith("@"):
+        idx += 1
+    return lines[idx] if idx < len(lines) else None
+
+
+def broken_links(root: Path) -> list[str]:
+    """Return a problem message for every broken backticked code link under `root`."""
+    problems: list[str] = []
+    cache: dict[Path, list[str]] = {}
+    for md in _markdown_files(root):
+        rel_md = md.relative_to(root).as_posix()
+        fence: str | None = None
+        for md_line, text in enumerate(md.read_text(encoding="utf-8").splitlines(), start=1):
+            stripped = text.lstrip()
+            if stripped.startswith(("```", "~~~")):
+                marker = stripped[:3]
+                fence = None if fence == marker else (fence or marker)
+                continue
+            if fence:
+                continue
+            for match in LINK.finditer(text):
+                label, target_rel, start_s, end_s = match.groups()
+                if target_rel.startswith(("http://", "https://")):
+                    continue
+                link = match.group(0)
+                start, end = int(start_s), (int(end_s) if end_s else None)
+                target = (md.parent / target_rel).resolve()
+                if not target.is_file():
+                    problems.append(f"{rel_md}:{md_line}: {link} -> file not found")
+                    continue
+                if target not in cache:
+                    cache[target] = target.read_text(encoding="utf-8").splitlines()
+                lines = cache[target]
+                bad_end = end is not None and (end < start or end > len(lines))
+                if start < 1 or start > len(lines) or bad_end:
+                    problems.append(
+                        f"{rel_md}:{md_line}: {link} -> line {start} out of range "
+                        f"(file has {len(lines)} lines)"
+                    )
+                    continue
+                # Strip call args (e.g. `DocumentAPI(check=False)`) and class prefix (`Class.m`).
+                name = label.split("(", 1)[0].rsplit(".", 1)[-1]
+                defn = _definition_line(lines, start)
+                if not name or defn is None or not re.search(rf"\b{re.escape(name)}\b", defn):
+                    pointed = lines[start - 1].strip()
+                    problems.append(f"{rel_md}:{md_line}: {link} -> line {start} is {pointed!r}")
+    return problems
+
+
+def main() -> int:
+    problems = broken_links(ROOT)
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"{len(problems)} broken code link(s) found.")
+        return 1
+    print("All README code links point at their target.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
