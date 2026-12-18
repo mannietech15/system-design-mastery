@@ -19,6 +19,7 @@ Terms used below:
 from __future__ import annotations
 
 import json
+import math
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,6 +52,9 @@ class ChatService:
                  visibility_timeout: float = 30.0, dedupe_retries: bool = True) -> None:
         if not server_clock_offsets:
             raise ValueError("need at least one connection server")
+        if not math.isfinite(visibility_timeout) or visibility_timeout <= 0:
+            raise ValueError(
+                f"visibility_timeout must be finite and > 0, got {visibility_timeout}")
         # Each connection server's clock is off by a little; offsets model that drift.
         self._offsets = dict(server_clock_offsets)
         self._clock = clock
@@ -108,8 +112,8 @@ class ChatService:
 
     def history(self, user: str, conversation: str, after_seq: int = 0) -> list[ChatMessage]:
         """Messages after `after_seq`, in order. How a phone catches up after any gap."""
-        if after_seq < 0:
-            raise ValueError(f"after_seq must be >= 0, got {after_seq}")
+        if not isinstance(after_seq, int) or isinstance(after_seq, bool) or after_seq < 0:
+            raise ValueError(f"after_seq must be a whole number >= 0, got {after_seq}")
         self._check_member(user, conversation)
         return self._logs[conversation][after_seq:]
 

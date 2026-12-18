@@ -171,6 +171,23 @@ class PhoneTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             service.history("ana", "team", after_seq=-1)
 
+    def test_history_rejects_non_whole_after_seq(self) -> None:
+        # True is 1 as an int, and 0.5 / NaN fail as slice indices: none of
+        # them is a position in the log, so each is rejected up front instead
+        # of silently skipping a message or leaking a TypeError.
+        service, _ = make_service()
+        service.send("ana", "team", "hello", "m1", "chat-1")
+        for bad in (True, 0.5, float("nan"), float("inf")):
+            with self.subTest(after_seq=bad), self.assertRaises(ValueError):
+                service.history("ana", "team", after_seq=bad)
+        self.assertEqual([m.text for m in service.history("ana", "team", after_seq=0)],
+                         ["hello"])
+
+    def test_bad_visibility_timeout_rejected_at_construction(self) -> None:
+        for bad in (float("nan"), float("inf"), 0, -1):
+            with self.subTest(visibility_timeout=bad), self.assertRaises(ValueError):
+                ChatService({"chat-1": 0.0}, FakeClock(), visibility_timeout=bad)
+
 
 if __name__ == "__main__":
     unittest.main()
