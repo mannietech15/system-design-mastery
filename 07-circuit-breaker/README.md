@@ -24,11 +24,11 @@ The limit on trial calls matters. If half-open let everything through, a recover
 
 All in [circuit_breaker.py](circuit_breaker.py):
 
-- The API is split into [`acquire`](circuit_breaker.py#L93-L103) (may I call?) and [`release`](circuit_breaker.py#L105-L127) (here's how it went), with [`call`](circuit_breaker.py#L129-L138) as a convenience wrapper. The split exists because real calls overlap: a call can start while the breaker is CLOSED and finish after it has opened.
-- Every state change bumps a **generation** number, and each permit remembers the generation that issued it. [Lines 111-112](circuit_breaker.py#L113-L114) ignore results from an older generation. Without this, a slow timeout from before the trip could arrive during HALF-OPEN and slam the breaker shut again for no reason.
-- A permit is single use ([lines 105-110](circuit_breaker.py#L107-L112)). Releasing it twice raises `ValueError` instead of counting one call twice, which would let a single trial call close the breaker. It's an easy caller bug: a `finally` that releases, plus an explicit release before it.
-- [`state`](circuit_breaker.py#L74-L79) moves OPEN to HALF-OPEN *lazily*, when someone asks, instead of with a timer thread.
-- [`_move_to`](circuit_breaker.py#L81-L91) records every transition with a reason. In production those records are your alerts and dashboards.
+- The API is split into [`acquire`](circuit_breaker.py#L99-L109) (may I call?) and [`release`](circuit_breaker.py#L111-L133) (here's how it went), with [`call`](circuit_breaker.py#L135-L144) as a convenience wrapper. The split exists because real calls overlap: a call can start while the breaker is CLOSED and finish after it has opened.
+- Every state change bumps a **generation** number, and each permit remembers the generation that issued it. [Lines 119-120](circuit_breaker.py#L119-L120) ignore results from an older generation. Without this, a slow timeout from before the trip could arrive during HALF-OPEN and slam the breaker shut again for no reason.
+- A permit is single use ([lines 113-118](circuit_breaker.py#L113-L118)). Releasing it twice raises `ValueError` instead of counting one call twice, which would let a single trial call close the breaker. It's an easy caller bug: a `finally` that releases, plus an explicit release before it.
+- [`state`](circuit_breaker.py#L80-L85) moves OPEN to HALF-OPEN *lazily*, when someone asks, instead of with a timer thread.
+- [`_move_to`](circuit_breaker.py#L87-L97) records every transition with a reason. In production those records are your alerts and dashboards.
 
 ## Run it
 

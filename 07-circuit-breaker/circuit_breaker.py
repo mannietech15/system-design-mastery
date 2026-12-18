@@ -50,14 +50,20 @@ class CircuitBreaker:
     def __init__(self, window_size: int = 10, minimum_calls: int = 5,
                  failure_rate_threshold: float = 0.5, open_seconds: float = 5.0,
                  half_open_trials: int = 2, clock: Clock = time.monotonic) -> None:
-        if not 1 <= minimum_calls <= window_size:
+        # Counts must be whole numbers: 1.5 trials count down 1.5, 0.5, -0.5... and never hit
+        # the `== 0` check, so half-open would never limit calls. bool is an int: reject it too.
+        for name, count in (("window_size", window_size), ("minimum_calls", minimum_calls),
+                            ("half_open_trials", half_open_trials)):
+            if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+                raise ValueError(f"{name} must be a whole number >= 1, got {count!r}")
+        if not minimum_calls <= window_size:
             raise ValueError("need 1 <= minimum_calls <= window_size")
         if not 0 < failure_rate_threshold <= 1:
             raise ValueError("failure_rate_threshold must be in (0, 1]")
-        # `not x > 0` / `not x >= 1` so NaN fails too: a nan open_seconds would stay open
-        # forever, because `now - opened_at >= nan` is always False.
-        if not open_seconds > 0 or not half_open_trials >= 1:
-            raise ValueError("open_seconds must be > 0 and half_open_trials >= 1")
+        # `not x > 0` so NaN fails too: a nan open_seconds would stay open forever, because
+        # `now - opened_at >= nan` is always False.
+        if not open_seconds > 0:
+            raise ValueError("open_seconds must be > 0")
         self.minimum_calls = minimum_calls
         self.failure_rate_threshold = failure_rate_threshold
         self.open_seconds = open_seconds

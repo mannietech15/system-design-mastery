@@ -150,6 +150,21 @@ class CircuitBreakerTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     CircuitBreaker(**kwargs)
 
+    def test_counts_must_be_whole_numbers(self) -> None:
+        # half_open_trials=1.5 counts down 1.5, 0.5, -0.5... and never hits 0, so half-open
+        # lets every call through and never closes. bool is an int subclass: reject it too.
+        for name, value, extra in (("half_open_trials", 1.5, {}),
+                                   ("half_open_trials", True, {}),
+                                   ("minimum_calls", 2.5, {}),
+                                   ("minimum_calls", True, {}),
+                                   ("window_size", 10.5, {}),
+                                   ("window_size", True, {"minimum_calls": 1})):
+            with self.subTest(**{name: value}):
+                with self.assertRaises(ValueError) as caught:
+                    CircuitBreaker(**{name: value}, **extra)
+                self.assertIn(f"{name} must be a whole number >= 1, got {value!r}",
+                              str(caught.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
