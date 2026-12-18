@@ -92,6 +92,9 @@ class Request:
 class KVStore:
     def __init__(self, shards: int, replicas: int, seed: int, local_reads: bool = False,
                  dedupe: bool = True) -> None:
+        for name, count in (("shards", shards), ("replicas", replicas)):
+            if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+                raise ValueError(f"{name} must be a whole number >= 1, got {count}")
         self.ring = HashRing()
         self.groups: dict[str, RaftCluster] = {}
         self.replicas: dict[str, list[Replica]] = {}
@@ -118,6 +121,8 @@ class KVStore:
         `pending`."""
         if kind not in ("get", "set", "append") or (kind == "get") != (value is None):
             raise ValueError(f"need get(key), or set/append(key, text); got {kind} {key} {value}")
+        if kind in ("set", "append") and not isinstance(value, str):
+            raise ValueError(f"value for {kind} must be text, got {value!r}")
         self._ids += 1
         request = Request(f"c{client}-{self._ids}", self.ring.node_for(key), client, kind, key,
                           value, self._event(), self.now + GIVE_UP_MS)

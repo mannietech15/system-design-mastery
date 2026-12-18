@@ -89,6 +89,23 @@ class StoreTest(unittest.TestCase):
             with self.subTest(kind=kind), self.assertRaises(ValueError):
                 store.start(0, kind, "k", text)
 
+    def test_bad_store_sizes_are_refused_at_construction(self) -> None:
+        for shards, replicas in ((0, 3), (3, 0), (-1, 3), (2.5, 3), (3, 2.5),
+                                 (True, 3), (3, True)):
+            with self.subTest(shards=shards, replicas=replicas), \
+                    self.assertRaises(ValueError):
+                KVStore(shards, replicas, seed=1)
+
+    def test_non_text_value_is_refused_before_it_is_queued(self) -> None:
+        store = KVStore(shards=1, replicas=3, seed=1)
+        self.ask(store, "set", "k", "text")
+        for kind in ("set", "append"):
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                store.start(1, kind, "k", 123)
+        self.assertEqual(store.pending, {})  # nothing was queued or copied to replicas
+        self.ask(store, "append", "k", "!")
+        self.assertEqual(self.ask(store, "get", "k"), "text!")  # the store still works
+
     def test_a_write_lost_with_a_cut_off_leader_is_retried_and_applied_once(self) -> None:
         store = KVStore(shards=1, replicas=3, seed=1)
         self.ask(store, "set", "k", "a,")
