@@ -97,9 +97,24 @@ def card_count(deck: str) -> int:
     return sum(1 for line in deck.splitlines() if line and not line.startswith("#"))
 
 
+def wants_check(args: list[str]) -> bool:
+    """True for --check, False for no arguments. Anything else stops here, before a file is
+    written: a typo such as --chek must not quietly regenerate everything (and pass in CI).
+    --help prints the module docstring (the usage) and exits 0; any other argument exits 2."""
+    if args in ([], ["--check"]):
+        return bool(args)
+    if args in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        sys.exit(0)
+    usage = "usage: python scripts/make_flashcards.py [--check]  (--help for details)"
+    print(f"unknown argument: {' '.join(args)}\n{usage}", file=sys.stderr)
+    sys.exit(2)
+
+
 def main() -> None:
+    check = wants_check(sys.argv[1:])
     deck = build()
-    if "--check" in sys.argv:
+    if check:
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if current != deck:
             name = OUT.relative_to(ROOT)

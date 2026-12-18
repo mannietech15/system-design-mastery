@@ -5,12 +5,15 @@ Run from the repo root:  python -m unittest discover tests
 
 from __future__ import annotations
 
+import contextlib
+import io
 import shutil
 import sys
 import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -74,6 +77,37 @@ class FlashcardTest(unittest.TestCase):
     def test_a_follow_up_moves_to_its_own_line(self) -> None:
         back = make_flashcards.chapter_cards(ROOT / "01-rate-limiter" / "README.md")[0][1]
         self.assertIn("<br><br><b>Likely follow-up:</b> where does the limiter live", back)
+
+
+class FlashcardCliTest(unittest.TestCase):
+    """Only no arguments or --check: a typo must not rewrite the deck (and pass in CI)."""
+
+    def run_main(self, *args: str) -> tuple[int, str, Path]:
+        out = Path(tempfile.mkdtemp()) / "deck.tsv"
+        self.addCleanup(shutil.rmtree, out.parent)
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with mock.patch.object(make_flashcards, "OUT", out), \
+                mock.patch.object(sys, "argv", ["make_flashcards.py", *args]), \
+                contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), \
+                self.assertRaises(SystemExit) as ctx:
+            make_flashcards.main()
+        return ctx.exception.code, stdout.getvalue() + stderr.getvalue(), out
+
+    def test_an_unknown_argument_exits_2_and_writes_nothing(self) -> None:
+        for args in (["--chek"], ["--check", "extra"], ["deck.tsv"]):
+            with self.subTest(args=args):
+                code, output, out = self.run_main(*args)
+                self.assertEqual(code, 2)
+                self.assertIn("usage:", output)
+                self.assertFalse(out.exists())
+
+    def test_help_prints_the_usage_exits_0_and_writes_nothing(self) -> None:
+        for flag in ("-h", "--help"):
+            with self.subTest(flag=flag):
+                code, output, out = self.run_main(flag)
+                self.assertEqual(code, 0)
+                self.assertIn("python scripts/make_flashcards.py --check", output)
+                self.assertFalse(out.exists())
 
 
 if __name__ == "__main__":

@@ -83,8 +83,22 @@ def render(lines: list[str]) -> str:
             + "\n</svg>\n")
 
 
+def wants_check(args: list[str]) -> bool:
+    """True for --check, False for no arguments. Anything else stops here, before a file is
+    written: a typo such as --chek must not quietly regenerate everything (and pass in CI).
+    --help prints the module docstring (the usage) and exits 0; any other argument exits 2."""
+    if args in ([], ["--check"]):
+        return bool(args)
+    if args in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        sys.exit(0)
+    usage = "usage: python scripts/make_terminal_svg.py [--check]  (--help for details)"
+    print(f"unknown argument: {' '.join(args)}\n{usage}", file=sys.stderr)
+    sys.exit(2)
+
+
 def main() -> int:
-    check = "--check" in sys.argv
+    check = wants_check(sys.argv[1:])
     OUT.mkdir(parents=True, exist_ok=True)
     stale = []
     # Chapters at the top level, then the end-to-end designs, which record the same way.
