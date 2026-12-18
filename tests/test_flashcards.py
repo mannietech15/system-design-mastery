@@ -75,6 +75,20 @@ class FlashcardTest(unittest.TestCase):
         back = make_flashcards.chapter_cards(ROOT / "01-rate-limiter" / "README.md")[0][1]
         self.assertIn("<br><br><b>Likely follow-up:</b> where does the limiter live", back)
 
+    def test_stars_inside_code_spans_are_not_turned_into_emphasis(self) -> None:
+        self.assertEqual(
+            make_flashcards.to_html("`a * b` and `c * d`"),
+            "<code>a * b</code> and <code>c * d</code>",
+        )
+        self.assertEqual(
+            make_flashcards.to_html("`a ** b` and `c ** d`"),
+            "<code>a ** b</code> and <code>c ** d</code>",
+        )
+        self.assertEqual(
+            make_flashcards.to_html("*see `a * b` here* and **bold `x ** y`**"),
+            "<i>see <code>a * b</code> here</i> and <b>bold <code>x ** y</code></b>",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

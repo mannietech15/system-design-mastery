@@ -68,7 +68,7 @@ def check_folder(folder: Path) -> tuple[int, list[str]]:
             continue
         try:
             output = {line.strip() for line in run_changed_demo(folder, old, new).splitlines()}
-        except (ValueError, RuntimeError) as error:
+        except (ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
             problems.append(f"{name}: {new}: {error}")
             continue
         for line in expected.strip("\n").splitlines():

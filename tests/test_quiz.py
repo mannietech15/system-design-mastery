@@ -79,12 +79,16 @@ class QuizCliTest(unittest.TestCase):
                 self.assertEqual(ctx.exception.code, 0)
                 self.assertIn("python quiz.py", buf.getvalue())
 
-    def test_unknown_argument_mentions_help(self) -> None:
-        buf = io.StringIO()
-        with mock.patch.object(sys, "argv", ["quiz.py", "--unknown"]):
-            with contextlib.redirect_stdout(buf):
-                quiz.main()
-        self.assertIn("--help", buf.getvalue())
+    def test_unknown_argument_mentions_help_and_exits_nonzero(self) -> None:
+        for arg in ("--unknown", "99"):
+            with self.subTest(arg=arg):
+                buf = io.StringIO()
+                with mock.patch.object(sys, "argv", ["quiz.py", arg]):
+                    with contextlib.redirect_stdout(buf):
+                        with self.assertRaises(SystemExit) as ctx:
+                            quiz.main()
+                self.assertNotEqual(ctx.exception.code, 0)
+                self.assertIn("--help", buf.getvalue())
 
 
 if __name__ == "__main__":

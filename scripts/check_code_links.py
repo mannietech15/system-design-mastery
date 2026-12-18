@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # Match backticked-name links to local .py files with a line or line range, e.g.
 # [`Class.method`](file.py#L10-L20) or [`func`](file.py#L10).
 LINK = re.compile(r"\[`([^`]+)`\]\(([^)#\s]+\.py)#L(\d+)(?:-L(\d+))?\)")
+FENCE_OPEN = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
 def _markdown_files(root: Path) -> list[Path]:
@@ -50,15 +51,21 @@ def broken_links(root: Path) -> list[str]:
     cache: dict[Path, list[str]] = {}
     for md in _markdown_files(root):
         rel_md = md.relative_to(root).as_posix()
-        fence: str | None = None
+        fence: tuple[str, int] | None = None
         for md_line, text in enumerate(md.read_text(encoding="utf-8").splitlines(), start=1):
-            stripped = text.lstrip()
-            if stripped.startswith(("```", "~~~")):
-                marker = stripped[:3]
-                fence = None if fence == marker else (fence or marker)
+            stripped = text.strip()
+            if fence is not None:
+                # CommonMark: only a fence of the same char with >= opening length closes it.
+                char, length = fence
+                if len(stripped) >= length and set(stripped) == {char}:
+                    fence = None
                 continue
-            if fence:
-                continue
+            if open_match := FENCE_OPEN.match(text):
+                marker = open_match.group(1)
+                # Backtick fence info strings cannot contain backticks (inline code spans do).
+                if marker[0] != "`" or "`" not in text[open_match.end():]:
+                    fence = (marker[0], len(marker))
+                    continue
             for match in LINK.finditer(text):
                 label, target_rel, start_s, end_s = match.groups()
                 if target_rel.startswith(("http://", "https://")):

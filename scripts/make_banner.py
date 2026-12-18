@@ -1,6 +1,6 @@
 """Generate assets/banner.svg: a live, animated system built from this repo's chapters.
 
-Usage (from the repo root):   python scripts/make_banner.py assets/banner.svg
+Usage (from the repo root):   python scripts/make_banner.py [assets/banner.svg]
 
 CSS keyframes only: GitHub shows README images through <img>, which runs CSS animations but
 never JavaScript. Every animation loops on one 10-second cycle so the story lines up:
@@ -89,9 +89,18 @@ def packet(points: list[tuple[float, float, float]], fill: str = AMBER,
 
 
 def flashes(times: list[float], prop: str, off: str, on: str, length: float = 0.35) -> list:
-    frames = [(0, f"{prop}:{off}")]
+    # Merge overlapping flash windows so CSS @keyframes percentages stay monotonically ordered.
+    intervals: list[list[float]] = []
     for t in sorted(times):
-        frames += [(t, f"{prop}:{off}"), (t + 0.02, f"{prop}:{on}"), (t + length, f"{prop}:{off}")]
+        start, end = max(0.0, min(CYCLE, t)), max(0.0, min(CYCLE, t + length))
+        if intervals and start <= intervals[-1][1]:
+            intervals[-1][1] = max(intervals[-1][1], end)
+        else:
+            intervals.append([start, end])
+    frames = [(0.0, f"{prop}:{off}")]
+    for start, end in intervals:
+        frames += [(start, f"{prop}:{off}"), (min(start + 0.02, end), f"{prop}:{on}"),
+                   (end, f"{prop}:{off}")]
     return frames + [(CYCLE, f"{prop}:{off}")]
 
 
@@ -324,6 +333,23 @@ svg = ['<svg xmlns="http://www.w3.org/2000/svg" '
        "<title>system-design-mastery</title>",
        "<style>" + base_css + "".join(css) + "</style>"]
 svg += scene + body + ["</svg>"]
-Path(sys.argv[1]).write_text("\n".join(svg) + "\n", encoding="utf-8")
-print(f"wrote {sys.argv[1]}: {len(requests)} requests, {len(rejected_at)} rejected, "
-      f"{len(queued)} queued")
+OUT = Path(__file__).resolve().parent.parent / "assets" / "banner.svg"
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args in (["-h"], ["--help"]):
+        print((__doc__ or "").strip())
+        return 0
+    if len(args) > 1 or (len(args) == 1 and args[0].startswith("-")):
+        print("usage: python scripts/make_banner.py [assets/banner.svg]", file=sys.stderr)
+        return 2
+    dest = Path(args[0]) if args else OUT
+    dest.write_text("\n".join(svg) + "\n", encoding="utf-8", newline="\n")
+    print(f"wrote {dest}: {len(requests)} requests, {len(rejected_at)} rejected, "
+          f"{len(queued)} queued")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

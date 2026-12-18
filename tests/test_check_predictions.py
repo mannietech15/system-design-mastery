@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -75,6 +76,21 @@ class CheckFolderTest(unittest.TestCase):
             encoding="utf-8")
         output = check_predictions.run_changed_demo(self.folder, "default=SEED", "default=7")
         self.assertEqual(output, "7 1 True\n")
+
+    def test_timeout_is_reported_and_remaining_experiments_still_run(self) -> None:
+        timeout = subprocess.TimeoutExpired(cmd="python demo.py", timeout=120)
+        with patch.object(
+            check_predictions, "run_changed_demo", side_effect=[timeout, "second ok\n"]
+        ) as run:
+            count, problems = self.check(
+                "<!-- predict: A => B -->\n```text\nfirst\n```\n\n"
+                "<!-- predict: C => D -->\n```text\nsecond ok\n```\n"
+            )
+        self.assertEqual(count, 2)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("02-example: B:", problems[0])
+        self.assertIn("timed out", problems[0])
+        self.assertEqual(run.call_count, 2)
 
 
 if __name__ == "__main__":

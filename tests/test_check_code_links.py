@@ -98,6 +98,21 @@ class CodeLinksTest(unittest.TestCase):
         self.write(".venv/README.md", "[`nope`](missing.py#L1)\n")
         self.assertEqual(check_code_links.broken_links(self.root), [])
 
+    def test_nested_fences_do_not_hide_broken_links_after_block(self) -> None:
+        self.write("ch/mod.py", "def real() -> None:\n    pass\n")
+        self.write(
+            "ch/README.md",
+            "````markdown\n"
+            "```python\n"
+            "[`ignored`](missing.py#L1)\n"
+            "````\n"
+            "After block: [`real`](mod.py#L2)\n",
+        )
+        problems = check_code_links.broken_links(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("ch/README.md:5", problems[0])
+        self.assertIn("[`real`](mod.py#L2)", problems[0])
+
     def test_the_repo_itself_passes(self) -> None:
         self.assertEqual(check_code_links.broken_links(ROOT), [])
 

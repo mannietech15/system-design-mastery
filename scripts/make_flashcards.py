@@ -43,9 +43,17 @@ def to_html(markdown: str) -> str:
     as quoted text."""
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", markdown)  # links: keep only the words
     text = html.escape(text, quote=True)
-    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+    # Stash code spans before emphasis so `*` inside `code` never becomes <b> or <i>.
+    codes: list[str] = []
+
+    def stash(match: re.Match[str]) -> str:
+        codes.append(f"<code>{match.group(1)}</code>")
+        return f"\x00{len(codes) - 1}\x00"
+
+    text = re.sub(r"`([^`]+)`", stash, text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
-    return re.sub(r"\*([^*]+)\*", r"<i>\1</i>", text)
+    text = re.sub(r"\*([^*]+)\*", r"<i>\1</i>", text)
+    return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], text)
 
 
 def numbered_items(section: str) -> list[str]:

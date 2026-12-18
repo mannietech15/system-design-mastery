@@ -69,6 +69,7 @@ def main() -> None:
         print("\nbye")
     except ValueError as error:
         print(f"{error} (run with --help for usage)")
+        sys.exit(2)
 
 
 if __name__ == "__main__":
