@@ -41,9 +41,11 @@ class ScriptCliTest(unittest.TestCase):
                     with tempfile.TemporaryDirectory() as tmp:
                         fake_out = Path(tmp) / "out"
                         with mock.patch.object(module, "OUT", fake_out):
-                            result = self.run_script(script, flag)
-                            self.assertEqual(result.returncode, 0)
-                            self.assertIn("--check", result.stdout)
+                            stdout = io.StringIO()
+                            with contextlib.redirect_stdout(stdout):
+                                rc = module.main([flag])
+                            self.assertEqual(rc, 0)
+                            self.assertIn("--check", stdout.getvalue())
                             self.assertFalse(fake_out.exists())
 
     def test_unknown_arguments_exit_two_and_write_nothing(self) -> None:
