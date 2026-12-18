@@ -97,20 +97,29 @@ def card_count(deck: str) -> int:
     return sum(1 for line in deck.splitlines() if line and not line.startswith("#"))
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args in (["-h"], ["--help"]):
+        print((__doc__ or "").strip())
+        return 0
+    if args not in ([], ["--check"]):
+        print("usage: python scripts/make_flashcards.py [--check]", file=sys.stderr)
+        return 2
     deck = build()
-    if "--check" in sys.argv:
+    if args == ["--check"]:
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if current != deck:
             name = OUT.relative_to(ROOT)
-            sys.exit(f"{name} is out of date: run python scripts/make_flashcards.py")
+            print(f"{name} is out of date: run python scripts/make_flashcards.py", file=sys.stderr)
+            return 1
         print(f"{OUT.relative_to(ROOT)} is up to date ({card_count(deck)} cards)")
-        return
+        return 0
     OUT.parent.mkdir(exist_ok=True)
     # newline="\n" so Windows writes the same bytes as Linux and the check still passes.
     OUT.write_text(deck, encoding="utf-8", newline="\n")
     print(f"wrote {OUT.relative_to(ROOT)} ({card_count(deck)} cards)")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

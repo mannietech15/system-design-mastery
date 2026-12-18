@@ -83,8 +83,15 @@ def render(lines: list[str]) -> str:
             + "\n</svg>\n")
 
 
-def main() -> int:
-    check = "--check" in sys.argv
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args in (["-h"], ["--help"]):
+        print((__doc__ or "").strip())
+        return 0
+    if args not in ([], ["--check"]):
+        print("usage: python scripts/make_terminal_svg.py [--check]", file=sys.stderr)
+        return 2
+    check = args == ["--check"]
     OUT.mkdir(parents=True, exist_ok=True)
     stale = []
     # Chapters at the top level, then the end-to-end designs, which record the same way.
