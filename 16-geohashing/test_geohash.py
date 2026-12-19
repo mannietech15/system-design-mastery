@@ -152,13 +152,18 @@ class GeoIndexTest(unittest.TestCase):
                      if haversine_km(lat, lon, p_lat, p_lon) <= radius}
             self.assertEqual(index.nearby(lat, lon, radius), exact)
 
-    def test_radius_beyond_cell_limit_can_miss_points(self) -> None:
+    def test_radius_beyond_cell_limit_raises_instead_of_missing_points(self) -> None:
         index = GeoIndex(6)  # cells about 0.61 km tall
-        origin_lat, origin_lon = 48.85, 2.35
-        far_lat = origin_lat + 0.015  # about 1.67 km north, more than two cells away
-        self.assertLess(haversine_km(origin_lat, origin_lon, far_lat, origin_lon), 2.0)
-        index.add("two-cells-away", far_lat, origin_lon)
-        self.assertEqual(index.nearby(origin_lat, origin_lon, 2.0), set())
+        with self.assertRaises(ValueError):
+            index.nearby(48.85, 2.35, 2.0)
+        # Precision 5 at latitude 70: cells are 4.89 km tall but only 1.67 km wide,
+        # so a 4 km search used to silently miss points (issue #75).
+        north = GeoIndex(5)
+        with self.assertRaises(ValueError):
+            north.nearby(70.0, 0.0, 4.0)
+        # A radius that fits inside the cell still works.
+        north.add("near", 70.0, 0.01)
+        self.assertEqual(north.nearby(70.0, 0.0, 1.0), {"near"})
 
     def test_nearby_handles_date_line_and_poles(self) -> None:
         # Across the 180-degree meridian at precision 4 (cells about 20 km x 39 km).
@@ -168,8 +173,9 @@ class GeoIndexTest(unittest.TestCase):
         self.assertEqual(dl_index.nearby(0.0, 179.99, 5.0), {"west-side", "east-side"})
         self.assertEqual(dl_index.nearby(0.0, -179.99, 5.0), {"west-side", "east-side"})
 
-        # Near the North and South poles where neighbours() must skip latitudes past +/-90.
-        pole_index = GeoIndex(4)
+        # Near the poles neighbours() must skip latitudes past +/-90. Precision 1,
+        # because finer cells are centimetres wide there and nearby() refuses them.
+        pole_index = GeoIndex(1)
         pole_index.add("north", 89.95, 10.0)
         pole_index.add("south", -89.95, -20.0)
         self.assertEqual(pole_index.nearby(89.96, 10.0, 2.0), {"north"})
