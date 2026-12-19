@@ -109,6 +109,18 @@ class LockServiceTest(unittest.TestCase):
                     self.locks.acquire("x", "A", ttl)
 
 
+    def test_infinite_ttl_is_refused(self) -> None:
+        # Regression for #141: an infinite lease never expires.
+        locks = LockService(FakeClock())
+        for bad in (float("inf"), float("nan")):
+            with self.subTest(ttl=bad):
+                with self.assertRaises(ValueError):
+                    locks.acquire("x", "A", bad)
+        lease = locks.acquire("x", "A", 10.0)
+        with self.assertRaises(ValueError):
+            locks.renew(lease, float("inf"))
+
+
 class FencedStorageTest(unittest.TestCase):
     def test_older_tokens_are_rejected_after_a_newer_write(self) -> None:
         storage = FencedStorage()
@@ -121,6 +133,14 @@ class FencedStorageTest(unittest.TestCase):
         storage.write("f", "a", token=5)
         self.assertTrue(storage.write("f", "b", token=5))
         self.assertTrue(storage.write("f", "c", token=6))
+
+    def test_nan_token_is_refused(self) -> None:
+        storage = FencedStorage()
+        storage.write("f", "new", token=34)
+        with self.assertRaises(ValueError):
+            storage.write("f", "stale", token=float("nan"))
+        self.assertEqual(storage.data["f"], "new")
+
 
     def test_without_checks_the_stale_write_wins(self) -> None:
         storage = FencedStorage(check_tokens=False)

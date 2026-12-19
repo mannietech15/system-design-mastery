@@ -24,11 +24,11 @@ The fix has to live in the **resource**, not the client. Every lease comes with 
 
 All in [distributed_lock.py](distributed_lock.py):
 
-- [`_current`](distributed_lock.py#L47-L52): an expired lease counts as not held, checked on every access.
-- [`acquire`](distributed_lock.py#L54-L64): grants a lease with the next token. [Line 45](distributed_lock.py#L45): the counter is never reset or reused, even across expiries and different lock names, so a newer lease always has a bigger token.
-- [`renew`](distributed_lock.py#L66-L75) and [`release`](distributed_lock.py#L77-L83) both check that the lease's token is still the current one. Like `acquire`, `renew` rejects a zero or negative TTL with `ValueError`, leaving the existing lease unchanged.
-- [`release_unchecked`](distributed_lock.py#L85-L91): bug 1, kept on purpose so the demo and a test can show it.
-- [`FencedStorage.write`](distributed_lock.py#L106-L113): the half of the fix that lives in the resource.
+- [`_current`](distributed_lock.py#L49-L54): an expired lease counts as not held, checked on every access.
+- [`acquire`](distributed_lock.py#L56-L66): grants a lease with the next token. [Line 45](distributed_lock.py#L47): the counter is never reset or reused, even across expiries and different lock names, so a newer lease always has a bigger token.
+- [`renew`](distributed_lock.py#L68-L77) and [`release`](distributed_lock.py#L79-L85) both check that the lease's token is still the current one. Like `acquire`, `renew` rejects a zero or negative TTL with `ValueError`, leaving the existing lease unchanged.
+- [`release_unchecked`](distributed_lock.py#L87-L93): bug 1, kept on purpose so the demo and a test can show it.
+- [`FencedStorage.write`](distributed_lock.py#L108-L117): the half of the fix that lives in the resource.
 
 ## Run it
 
