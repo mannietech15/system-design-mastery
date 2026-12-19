@@ -137,6 +137,16 @@ class GeoIndexTest(unittest.TestCase):
         self.assertEqual(pole_index.nearby(89.96, 10.0, 2.0), {"north"})
         self.assertEqual(pole_index.nearby(-89.96, -20.0, 2.0), {"south"})
 
+    def test_invalid_radius_raises_value_error(self) -> None:
+        index = GeoIndex(5)
+        index.add("a", 0.0, 0.0)
+        for bad_radius in (-5.0, float("nan"), float("inf"), float("-inf"), True, False):
+            with self.subTest(radius_km=bad_radius):
+                with self.assertRaises(ValueError):
+                    index.nearby(0.0, 0.0, bad_radius)
+        self.assertEqual(index.examined, 0)
+        self.assertEqual(index.nearby(0.0, 0.0, 0.0), {"a"})
+
 
 if __name__ == "__main__":
     unittest.main()

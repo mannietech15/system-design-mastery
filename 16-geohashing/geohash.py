@@ -112,6 +112,8 @@ class GeoIndex:
     def nearby(self, lat: float, lon: float, radius_km: float,
                include_neighbours: bool = True) -> set[str]:
         """Names within radius_km. Only correct if a cell is at least radius_km across."""
+        if isinstance(radius_km, bool) or not math.isfinite(radius_km) or radius_km < 0:
+            raise ValueError(f"radius_km must be a finite number >= 0, got {radius_km!r}")
         cell = encode(lat, lon, self.precision)
         cells = [cell] + (neighbours(cell) if include_neighbours else [])
         candidates = [point for c in cells for point in self._cells.get(c, [])]
