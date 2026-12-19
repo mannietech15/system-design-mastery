@@ -147,10 +147,24 @@ class LagTest(unittest.TestCase):
 
 
 class SettingsTest(unittest.TestCase):
-    def test_bad_settings_are_rejected(self) -> None:
-        for settings in ({"timeline_length": 0}, {"chunk": 0}):
-            with self.subTest(settings=settings), self.assertRaises(ValueError):
-                FeedService(star(1), INF, 10, Clock(), **settings)
+    def test_feed_sizes_must_be_positive_integers(self) -> None:
+        for name in ("timeline_length", "chunk"):
+            for value in (0, -1, 2.5, 1.0, True, False):
+                with self.subTest(name=name, value=value):
+                    with self.assertRaises(ValueError) as error:
+                        FeedService(star(1), INF, 10, Clock(), **{name: value})
+                    self.assertIn(name, str(error.exception))
+                    self.assertIn(repr(value), str(error.exception))
+
+    def test_minimum_feed_sizes_are_valid(self) -> None:
+        feed = FeedService(star(1), INF, 10, Clock(), timeline_length=1, chunk=1)
+        feed.read("fan0")
+        feed.post("celeb")
+        newest = feed.post("celeb")
+        drain(feed)
+        self.assertEqual(feed.read("fan0"), [newest])
+
+    def test_zero_cache_capacity_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             FeedService(star(1), INF, 0, Clock())  # chapter 02's cache needs capacity >= 1
 

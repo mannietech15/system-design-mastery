@@ -51,8 +51,9 @@ class Post:
 class FeedService:
     def __init__(self, follows: dict[str, set[str]], pull_above: float, cached_timelines: int,
                  clock: Clock, timeline_length: int = 50, chunk: int = 100) -> None:
-        if timeline_length < 1 or chunk < 1:
-            raise ValueError("timeline_length and chunk must be >= 1")
+        for name, size in (("timeline_length", timeline_length), ("chunk", chunk)):
+            if not isinstance(size, int) or isinstance(size, bool) or size < 1:
+                raise ValueError(f"{name} must be a positive integer, got {size!r}")
         self.following = {user: sorted(authors) for user, authors in follows.items()}
         self.followers: dict[str, list[str]] = {user: [] for user in follows}
         for user, authors in self.following.items():
