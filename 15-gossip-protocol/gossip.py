@@ -63,6 +63,8 @@ class Cluster:
 
     def set(self, node_id: int, key: str, value: str) -> None:
         """A node learns something new: store it with a version higher than any it has seen."""
+        if key.startswith("hb:"):  # merge reads every such key as a heartbeat with a node id
+            raise ValueError(f"key {key!r} uses the prefix 'hb:', which is kept for heartbeats")
         node = self.nodes[node_id]
         node.view[key] = (node.view.get(key, (0, ""))[0] + 1, value)
 

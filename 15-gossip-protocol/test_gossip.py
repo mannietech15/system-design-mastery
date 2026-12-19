@@ -138,5 +138,16 @@ class ClusterInputTest(unittest.TestCase):
                         Cluster(rng=random.Random(1), **options)
 
 
+    def test_a_key_with_the_heartbeat_prefix_is_refused_before_it_is_stored(self) -> None:
+        cluster = Cluster(5, random.Random(1))
+        with self.assertRaisesRegex(ValueError, "hb:"):
+            cluster.set(0, "hb:web-1", "up")
+        self.assertEqual(cluster.nodes[0].view, {})
+        cluster.set(0, "web-1", "up")  # ordinary keys and heartbeats still work together
+        for _ in range(10):
+            cluster.tick()
+        self.assertTrue(all(node.view["web-1"] == (1, "up") for node in cluster.nodes))
+        self.assertEqual(cluster.suspects(0), set())
+
 if __name__ == "__main__":
     unittest.main()
