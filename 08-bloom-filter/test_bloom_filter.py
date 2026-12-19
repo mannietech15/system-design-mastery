@@ -79,6 +79,18 @@ class BloomFilterTest(unittest.TestCase):
         rate = sum(f"out{n}" in bloom for n in range(5000)) / 5000
         self.assertGreater(rate, 0.3)
 
+    def test_adding_the_same_item_twice_counts_it_once(self) -> None:
+        # Re-adding sets no new bits, so the predicted rate must not climb.
+        once = BloomFilter.for_capacity(100, 0.01)
+        once.add("same item")
+        many = BloomFilter.for_capacity(100, 0.01)
+        for _ in range(1000):
+            many.add("same item")
+        self.assertEqual(many.items_added, 1)
+        self.assertEqual(
+            many.predicted_false_positive_rate(), once.predicted_false_positive_rate()
+        )
+
     def test_non_strings_are_never_members(self) -> None:
         bloom = BloomFilter(64, 3)
         bloom.add("1")
