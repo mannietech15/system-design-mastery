@@ -31,6 +31,7 @@ import unicodedata
 from collections import Counter
 
 STOP_WORDS = {"a", "an", "and", "the", "for", "of", "with", "in", "on", "to", "is"}
+JOINERS = "\u200c\u200d"  # zero-width non-joiner and joiner: invisible, but part of some words
 
 
 def _normalize(text: str) -> str:
@@ -41,9 +42,13 @@ def _normalize(text: str) -> str:
 def tokenize(text: str) -> list[str]:
     # Hindi, Arabic and Thai write some vowels as combining marks, which `\W` counts as
     # punctuation. Keep them, or "हिन्दी" falls apart into single letters.
-    spaced = re.sub(r"[\W_]", lambda match: match[0] if _is_mark(match[0]) else " ",
+    # Persian also writes a zero-width non-joiner inside words: keep it (and the joiner) between
+    # letters. A word cannot start with one, and the rstrip drops them at a word's end.
+    spaced = re.sub(r"[\W_]",
+                    lambda match: match[0] if _is_mark(match[0]) or match[0] in JOINERS else " ",
                     _normalize(text))
-    return [word for word in re.findall(r"[^\W_]\S*", spaced) if word not in STOP_WORDS]
+    words = (word.rstrip(JOINERS) for word in re.findall(r"[^\W_]\S*", spaced))
+    return [word for word in words if word not in STOP_WORDS]
 
 
 def _is_mark(character: str) -> bool:
