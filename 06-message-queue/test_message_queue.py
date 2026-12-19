@@ -158,9 +158,21 @@ class QueueTest(unittest.TestCase):
                      lambda: Queue("q", 10, max_receives=3),
                      lambda: Queue("q", 10, dead_letter=dlq),
                      lambda: Queue("q", 10, max_receives=0, dead_letter=dlq),
-                     lambda: Queue("q", 10, max_receives=float("nan"), dead_letter=dlq)):
+                     lambda: Queue("q", 10, max_receives=float("nan"), dead_letter=dlq),
+                     lambda: Queue("q", float("inf")),
+                     lambda: Queue("q", 10, max_receives=1.5, dead_letter=dlq),
+                     lambda: Queue("q", 10, max_receives=True, dead_letter=dlq),
+                     lambda: Queue("q", 10, max_receives=float("inf"), dead_letter=dlq)):
             with self.assertRaises(ValueError):
                 make()
+
+    def test_a_fractional_timeout_still_works(self) -> None:
+        queue = Queue("q", 0.5, clock=self.clock)
+        queue.send("job")
+        self.assertIsNotNone(queue.receive())
+        self.assertIsNone(queue.receive())
+        self.clock.now += 0.6
+        self.assertIsNotNone(queue.receive())
 
 
 class TopicTest(unittest.TestCase):
