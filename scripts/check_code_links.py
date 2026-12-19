@@ -7,6 +7,7 @@ Run it from anywhere: python scripts/check_code_links.py
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -45,10 +46,28 @@ def _definition_line(lines: list[str], start: int) -> str | None:
     return lines[idx] if idx < len(lines) else None
 
 
+def _definition_spans(lines: list[str]) -> list[tuple[str, set[int], int]]:
+    """Return (name, allowed start lines, last line) for every function and class."""
+    try:
+        tree = ast.parse("\n".join(lines))
+    except SyntaxError:
+        return []
+    spans: list[tuple[str, set[int], int]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if node.end_lineno is None:
+            continue
+        starts = {node.lineno, *(decorator.lineno for decorator in node.decorator_list)}
+        spans.append((node.name, starts, node.end_lineno))
+    return spans
+
+
 def broken_links(root: Path) -> list[str]:
     """Return a problem message for every broken backticked code link under `root`."""
     problems: list[str] = []
     cache: dict[Path, list[str]] = {}
+    spans_cache: dict[Path, list[tuple[str, set[int], int]]] = {}
     for md in _markdown_files(root):
         rel_md = md.relative_to(root).as_posix()
         fence: tuple[str, int] | None = None
@@ -78,6 +97,7 @@ def broken_links(root: Path) -> list[str]:
                     continue
                 if target not in cache:
                     cache[target] = target.read_text(encoding="utf-8").splitlines()
+                    spans_cache[target] = _definition_spans(cache[target])
                 lines = cache[target]
                 bad_end = end is not None and (end < start or end > len(lines))
                 if start < 1 or start > len(lines) or bad_end:
@@ -92,6 +112,15 @@ def broken_links(root: Path) -> list[str]:
                 if not name or defn is None or not re.search(rf"\b{re.escape(name)}\b", defn):
                     pointed = lines[start - 1].strip()
                     problems.append(f"{rel_md}:{md_line}: {link} -> line {start} is {pointed!r}")
+                    continue
+                if end is not None:
+                    for span_name, starts, last_line in spans_cache[target]:
+                        if span_name == name and start in starts and end != last_line:
+                            problems.append(
+                                f"{rel_md}:{md_line}: {link} -> `{name}` ends on line "
+                                f"{last_line}, not line {end}"
+                            )
+                            break
     return problems
 
 

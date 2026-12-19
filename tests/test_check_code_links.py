@@ -72,6 +72,68 @@ class CodeLinksTest(unittest.TestCase):
         )
         self.assertEqual(check_code_links.broken_links(self.root), [])
 
+    def test_catches_function_range_that_is_too_short(self) -> None:
+        self.write("ch/mod.py", "def handle() -> None:\n    value = 1\n    return value\n")
+        self.write("ch/README.md", "See [`handle`](mod.py#L1-L2).\n")
+        problems = check_code_links.broken_links(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("[`handle`](mod.py#L1-L2)", problems[0])
+        self.assertIn("ends on line 3, not line 2", problems[0])
+
+    def test_catches_function_range_that_is_too_long(self) -> None:
+        self.write(
+            "ch/mod.py",
+            "def handle() -> None:\n"
+            "    pass\n"
+            "\n"
+            "\n"
+            "def other() -> None:\n"
+            "    pass\n",
+        )
+        self.write("ch/README.md", "See [`handle`](mod.py#L1-L6).\n")
+        problems = check_code_links.broken_links(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("ends on line 2, not line 6", problems[0])
+
+    def test_decorated_function_range_must_reach_its_last_line(self) -> None:
+        self.write(
+            "ch/mod.py",
+            "class Box:\n"
+            "    @property\n"
+            "    def state(self) -> int:\n"
+            "        value = 1\n"
+            "        return value\n",
+        )
+        self.write(
+            "ch/README.md",
+            "- [`state`](mod.py#L2-L5)\n"
+            "- [`state`](mod.py#L2-L4)\n",
+        )
+        problems = check_code_links.broken_links(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("[`state`](mod.py#L2-L4)", problems[0])
+        self.assertIn("ends on line 5, not line 4", problems[0])
+
+    def test_catches_class_range_that_is_too_short(self) -> None:
+        self.write(
+            "ch/mod.py",
+            "class Box:\n"
+            "    def state(self) -> int:\n"
+            "        return 1\n",
+        )
+        self.write("ch/README.md", "See [`Box`](mod.py#L1-L2).\n")
+        problems = check_code_links.broken_links(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("ends on line 3, not line 2", problems[0])
+
+    def test_links_to_constants_still_check_only_the_start_line(self) -> None:
+        self.write("ch/mod.py", "MAX_RETRIES = (\n    3\n)\n")
+        self.write(
+            "ch/README.md",
+            "See [`MAX_RETRIES`](mod.py#L1-L2) and [`MAX_RETRIES`](mod.py#L1-L3).\n",
+        )
+        self.assertEqual(check_code_links.broken_links(self.root), [])
+
     def test_rejects_decorator_above_different_definition(self) -> None:
         self.write(
             "ch/mod.py",
