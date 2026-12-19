@@ -124,7 +124,11 @@ class SnapshotStore:
         self._latest: dict[str, Account] = {}
 
     def maybe_save(self, stream: str, account: Account) -> None:
-        if account.version % self.every == 0:
+        saved = self._latest.get(stream)
+        if saved is not None and account.version <= saved.version:
+            return  # never trade a newer snapshot for an older state
+        last = saved.version if saved is not None else 0
+        if account.version - last >= self.every:
             self._latest[stream] = Account(account.balance, account.is_open, account.version)
 
     def latest(self, stream: str) -> Account | None:

@@ -145,6 +145,28 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(account, Account.load(store, "a"))
         self.assertEqual(snapshots.latest("a"), original)
 
+    def test_batched_events_still_produce_snapshots(self) -> None:
+        # Regression for #210: the exact-multiple rule skipped every snapshot when events
+        # arrived in batches of 3 with every=10.
+        store, snapshots = EventStore(), SnapshotStore(every=10)
+        live = opened_with(store, "a")
+        for _ in range(20):
+            for _ in range(3):
+                live.apply(store.append("a", "Deposited", 1, expected_version=live.version))
+            snapshots.maybe_save("a", live)
+        snapshot = snapshots.latest("a")
+        self.assertIsNotNone(snapshot)
+        # Never more than every events plus one batch of 3 to replay from the snapshot.
+        self.assertLessEqual(live.version - snapshot.version, 10 + 3)
+        self.assertEqual(Account.load(store, "a", snapshot=snapshot), live)
+
+    def test_an_older_account_does_not_replace_a_newer_snapshot(self) -> None:
+        snapshots = SnapshotStore(every=10)
+        snapshots.maybe_save("b", Account(balance=2, is_open=True, version=20))
+        snapshots.maybe_save("b", Account(balance=1, is_open=True, version=10))
+        self.assertEqual(snapshots.latest("b"), Account(balance=2, is_open=True, version=20))
+
+
     def test_loading_from_a_snapshot_gives_the_same_state_with_less_replay(self) -> None:
         store, snapshots = EventStore(), SnapshotStore(every=10)
         live = opened_with(store, "a")
