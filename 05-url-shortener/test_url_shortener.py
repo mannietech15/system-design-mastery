@@ -55,6 +55,22 @@ class ShortenerTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     shortener.shorten(url)
 
+    def test_a_uppercase_scheme_is_still_a_web_link(self) -> None:
+        # Regression for #208: the scheme is case-insensitive (RFC 3986 6.2.2.1).
+        shortener = URLShortener(SequentialCodes())
+        for url in ("HTTPS://example.com/a", "Http://example.com/b"):
+            with self.subTest(url=url):
+                code = shortener.shorten(url)
+                self.assertEqual(shortener.resolve(code), url)
+
+    def test_a_url_without_a_host_is_refused(self) -> None:
+        shortener = URLShortener(SequentialCodes())
+        for url in ("https://", "http://", "https:///path"):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    shortener.shorten(url)
+
+
     def test_sequential_codes_count_up_and_never_repeat(self) -> None:
         shortener = URLShortener(SequentialCodes())
         codes = [shortener.shorten(f"https://e.com/{n}") for n in range(200)]

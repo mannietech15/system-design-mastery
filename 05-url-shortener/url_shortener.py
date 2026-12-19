@@ -22,6 +22,7 @@ import sys
 from collections.abc import Collection
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlsplit
 
 # Reuse chapter 02's cache by importing it, not copying it. Chapter folders aren't packages
 # (their names start with digits), so we put that folder on the import path.
@@ -54,6 +55,18 @@ def decode_base62(code: str) -> int:
             raise ValueError(f"not a base62 character: {char!r}")
         number = number * BASE + position
     return number
+
+
+def require_shortenable_url(url: str) -> None:
+    """Refuse anything but an http(s) link that names a host.
+
+    The scheme is case-insensitive (RFC 3986 6.2.2.1), so HTTPS:// works like https://.
+    A URL with no host ("https://") cannot lead anywhere, and javascript:, data: and
+    friends must never be hidden behind a short link.
+    """
+    parts = urlsplit(url)
+    if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
+        raise ValueError(f"only http(s) URLs can be shortened: {url!r}")
 
 
 class CodeStrategy(Protocol):
@@ -106,10 +119,7 @@ class URLShortener:
         self.store_reads = 0  # how often we had to go to the "database"
 
     def shorten(self, url: str) -> str:
-        if not url.startswith(("http://", "https://")):
-            # Refuse javascript:, data: and friends: a shortener must not become a way to
-            # disguise a script behind an innocent-looking link.
-            raise ValueError(f"only http(s) URLs can be shortened: {url!r}")
+        require_shortenable_url(url)
         code = self._codes.next_code(self._store)
         self._store[code] = url
         return code

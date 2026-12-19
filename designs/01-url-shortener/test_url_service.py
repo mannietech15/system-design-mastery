@@ -28,6 +28,17 @@ class ShortenAndRedirectTest(unittest.TestCase):
         self.assertEqual(len(code), 7)
         self.assertEqual(service.redirect("bob", code), "https://example.com/a")
 
+    def test_a_uppercase_scheme_and_a_missing_host(self) -> None:
+        # Regression for #208: scheme is case-insensitive, and a link needs a host.
+        service, _ = make_service()
+        code = service.shorten("alice", "HTTPS://example.com/a")
+        self.assertEqual(service.redirect("bob", code), "HTTPS://example.com/a")
+        for url in ("https://", "http://", "javascript:alert(1)", "data:text/html,hi"):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    service.shorten("alice", url)
+
+
     def test_only_http_links_can_be_shortened(self) -> None:
         service, _ = make_service()
         with self.assertRaises(ValueError):

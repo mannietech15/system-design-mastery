@@ -32,7 +32,7 @@ for chapter in ("01-rate-limiter", "02-lru-cache", "03-consistent-hashing", "05-
 from consistent_hashing import HashRing, modulo_node  # noqa: E402
 from lru_cache import LRUCache  # noqa: E402
 from rate_limiter import TokenBucket  # noqa: E402
-from url_shortener import RandomCodes  # noqa: E402
+from url_shortener import RandomCodes, require_shortenable_url  # noqa: E402
 
 
 class RateLimited(Exception):
@@ -143,9 +143,7 @@ class URLService:
 
     def shorten(self, client: str, url: str) -> str:
         self._admit(client)
-        if not url.startswith(("http://", "https://")):
-            # Chapter 05's rule: never let the shortener disguise a javascript: or data: link.
-            raise ValueError(f"only http(s) URLs can be shortened: {url!r}")
+        require_shortenable_url(url)
         code = self.codes.next_code(self._database)
         self._database[code] = url
         return code
