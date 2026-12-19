@@ -28,7 +28,10 @@ import random
 import re
 from dataclasses import dataclass
 
-TRACEPARENT = re.compile(r"00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})")
+# version-trace_id-parent_id-flags, plus whatever a future version adds after another dash.
+TRACEPARENT = re.compile(
+    r"([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})(?:-(.+))?"
+)
 
 
 @dataclass(frozen=True)
@@ -47,9 +50,16 @@ def format_traceparent(context: SpanContext) -> str:
 def parse_traceparent(header: str | None) -> SpanContext | None:
     """None for a missing or malformed header: the receiver then starts a new trace."""
     match = TRACEPARENT.fullmatch(header or "")
-    if not match or set(match[1]) == {"0"} or set(match[2]) == {"0"}:
+    if not match:
+        return None
+    version, trace_id, parent_id, flags, extra = match.groups()
+    # W3C trace-context: ff is invalid, and 00 must end after the flags; a higher version
+    # may add fields after another dash, so parse what we know instead of starting over.
+    if version == "ff" or (version == "00" and extra is not None):
+        return None
+    if set(trace_id) == {"0"} or set(parent_id) == {"0"}:
         return None  # all-zero IDs can't identify anything
-    return SpanContext(match[1], match[2], sampled=bool(int(match[3], 16) & 1))
+    return SpanContext(trace_id, parent_id, sampled=bool(int(flags, 16) & 1))
 
 
 @dataclass

@@ -30,6 +30,27 @@ class Header(unittest.TestCase):
                     f"00-{TRACE}-{'0' * 16}-01"):
             self.assertIsNone(parse_traceparent(bad), bad)
 
+    def test_newer_versions_are_parsed_instead_of_starting_a_new_trace(self) -> None:
+        # W3C trace-context: a receiver that sees a higher version SHOULD try to parse it,
+        # because future versions only add fields after the ones we know.
+        expected = SpanContext(TRACE, PARENT, sampled=True)
+        for header in (f"01-{TRACE}-{PARENT}-01", f"02-{TRACE}-{PARENT}-01"):
+            with self.subTest(header=header):
+                self.assertEqual(parse_traceparent(header), expected)
+
+    def test_newer_version_may_append_extra_fields_after_a_dash(self) -> None:
+        expected = SpanContext(TRACE, PARENT, sampled=False)
+        self.assertEqual(parse_traceparent(f"01-{TRACE}-{PARENT}-00-extra"), expected)
+        self.assertEqual(parse_traceparent(f"01-{TRACE}-{PARENT}-00-extra-more"), expected)
+        self.assertIsNone(parse_traceparent(f"01-{TRACE}-{PARENT}-00extra"))
+
+    def test_rejects_invalid_version_and_extra_fields_after_version_00(self) -> None:
+        self.assertIsNone(parse_traceparent(f"ff-{TRACE}-{PARENT}-01"))
+        self.assertIsNone(parse_traceparent(f"00-{TRACE}-{PARENT}-01-extra"))
+        # All-zero IDs stay invalid whatever the version.
+        self.assertIsNone(parse_traceparent(f"01-{'0' * 32}-{PARENT}-01"))
+        self.assertIsNone(parse_traceparent(f"01-{TRACE}-{'0' * 16}-01"))
+
 
 class Propagation(unittest.TestCase):
     def test_child_keeps_trace_id_and_points_at_parent(self) -> None:
