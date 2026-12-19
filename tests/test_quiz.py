@@ -41,7 +41,7 @@ class QuestionBankTest(unittest.TestCase):
 
 
 class QuizRunTest(unittest.TestCase):
-    def play(self, selection: str, right: bool) -> tuple[int, int]:
+    def play(self, selection: str | list[str], right: bool) -> tuple[int, int]:
         pending: list[str] = []
 
         def say(text: str) -> None:
@@ -56,6 +56,12 @@ class QuizRunTest(unittest.TestCase):
     def test_all_right_scores_full_marks(self) -> None:
         self.assertEqual(self.play("03", right=True), (4, 4))
 
+    def test_multiple_chapters_combines_questions(self) -> None:
+        self.assertEqual(self.play(["03", "05"], right=True), (8, 8))
+
+    def test_repeated_chapter_is_not_duplicated(self) -> None:
+        self.assertEqual(self.play(["03", "03"], right=True), (4, 4))
+
     def test_all_wrong_scores_zero(self) -> None:
         self.assertEqual(self.play("all", right=False), (0, len(quiz.QUESTIONS)))
 
@@ -65,6 +71,8 @@ class QuizRunTest(unittest.TestCase):
     def test_unknown_chapter_raises(self) -> None:
         with self.assertRaises(ValueError):
             quiz.run("99", random.Random(1))
+        with self.assertRaises(ValueError):
+            quiz.run(["03", "99"], random.Random(1))
 
 
 class QuizCliTest(unittest.TestCase):
@@ -80,14 +88,14 @@ class QuizCliTest(unittest.TestCase):
                 self.assertIn("python quiz.py", buf.getvalue())
 
     def test_unknown_argument_mentions_help_and_exits_nonzero(self) -> None:
-        for arg in ("--unknown", "99"):
-            with self.subTest(arg=arg):
+        for args in (["--unknown"], ["99"], ["03", "nonsense"]):
+            with self.subTest(args=args):
                 buf = io.StringIO()
-                with mock.patch.object(sys, "argv", ["quiz.py", arg]):
+                with mock.patch.object(sys, "argv", ["quiz.py", *args]):
                     with contextlib.redirect_stdout(buf):
                         with self.assertRaises(SystemExit) as ctx:
                             quiz.main()
-                self.assertNotEqual(ctx.exception.code, 0)
+                self.assertEqual(ctx.exception.code, 2)
                 self.assertIn("--help", buf.getvalue())
 
 

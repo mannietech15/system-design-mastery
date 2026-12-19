@@ -2,6 +2,7 @@
 
     python quiz.py          10 random questions from all chapters
     python quiz.py 03       every question for chapter 03
+    python quiz.py 03 05    every question for chapters 03 and 05
     python quiz.py all      every question, shuffled
 
 Type the letter of your answer. After each question you see whether you were right, why,
@@ -43,14 +44,22 @@ def ask(question: Q, ask_input: Callable[[str], str], say: Callable[[str], None]
     return correct
 
 
-def run(selection: str, rng: random.Random, ask_input: Callable[[str], str] = input,
+def run(selection: str | list[str] | tuple[str, ...], rng: random.Random,
+        ask_input: Callable[[str], str] = input,
         say: Callable[[str], None] = print) -> tuple[int, int]:
     if selection == "random":
         chosen = rng.sample(QUESTIONS, 10)
+    elif selection == "all":
+        chosen = list(QUESTIONS)
+        rng.shuffle(chosen)
     else:
-        chosen = [q for q in QUESTIONS if selection == "all" or q[0] == selection]
-        if not chosen:
-            raise ValueError(f"no questions for chapter {selection!r}")
+        chapters = [selection] if isinstance(selection, str) else list(selection)
+        wanted = dict.fromkeys(chapters)
+        available = {q[0] for q in QUESTIONS}
+        for chapter in wanted:
+            if chapter not in available:
+                raise ValueError(f"no questions for chapter {chapter!r}")
+        chosen = [q for q in QUESTIONS if q[0] in wanted]
         rng.shuffle(chosen)
     score = sum(ask(question, ask_input, say) for question in chosen)
     say(f"\nScore: {score} / {len(chosen)}")
@@ -58,11 +67,16 @@ def run(selection: str, rng: random.Random, ask_input: Callable[[str], str] = in
 
 
 def main() -> None:
-    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+    args = sys.argv[1:]
+    if args and args[0] in ("-h", "--help"):
         print(__doc__.strip())
         sys.exit(0)
-    selection = sys.argv[1].zfill(2) if len(sys.argv) > 1 and sys.argv[1] != "all" else (
-        "all" if len(sys.argv) > 1 else "random")
+    if not args:
+        selection: str | list[str] = "random"
+    elif args == ["all"]:
+        selection = "all"
+    else:
+        selection = [arg.zfill(2) for arg in args]
     try:
         run(selection, random.Random())
     except (KeyboardInterrupt, EOFError):
