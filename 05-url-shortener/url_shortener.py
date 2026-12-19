@@ -105,6 +105,10 @@ def is_web_url(url: str) -> bool:
     Refuse javascript:, data: and friends: a shortener must not become a way to disguise a
     script behind an innocent-looking link. "https://" with no site can't lead anywhere.
     """
+    # Refuse, don't clean: a line break in a redirect's Location header can start a second header
+    # (RFC 9110 5.5), and a space or tab makes the link ambiguous. A real space is sent as %20.
+    if any(char <= " " or char == "\x7f" or char.isspace() for char in url):
+        return False
     try:
         parts = urlsplit(url)
         return parts.scheme in ("http", "https") and bool(parts.hostname)  # scheme: lowercased

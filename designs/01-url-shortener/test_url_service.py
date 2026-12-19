@@ -38,6 +38,17 @@ class ShortenAndRedirectTest(unittest.TestCase):
         code = service.shorten("alice", "HTTPS://example.com/a")
         self.assertEqual(service.redirect("bob", code), "HTTPS://example.com/a")
 
+    def test_links_with_whitespace_or_control_characters_are_refused(self) -> None:
+        service, _ = make_service()
+        for url in ("https://a.com/\r\nSet-Cookie: x=1", "https://a.com/a\tb", "https://a.com/a b",
+                    "https://a.com/a\x00b"):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    service.shorten("alice", url)
+        self.assertEqual(len(service), 0)
+        code = service.shorten("alice", "https://a.com/a%20b")
+        self.assertEqual(service.redirect("bob", code), "https://a.com/a%20b")
+
     def test_the_second_redirect_comes_from_the_cache(self) -> None:
         service, _ = make_service()
         code = service.shorten("alice", "https://example.com/a")

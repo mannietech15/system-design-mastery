@@ -56,6 +56,19 @@ class ShortenerTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     shortener.shorten(url)
 
+    def test_whitespace_and_control_characters_are_refused(self) -> None:
+        shortener = URLShortener(SequentialCodes())
+        for url in ("https://a.com/\r\nSet-Cookie: x=1", "https://a.com/a\tb", "https://a.com/a b",
+                    "https://a.com/a\x00b", "https://a.com/a\x7fb", "https://a.com/a\u00a0b"):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    shortener.shorten(url)
+
+    def test_a_percent_encoded_space_is_still_accepted(self) -> None:
+        shortener = URLShortener(SequentialCodes())
+        url = "https://a.com/a%20b"
+        self.assertEqual(shortener.resolve(shortener.shorten(url)), url)
+
     def test_scheme_case_does_not_matter_and_the_url_is_kept_as_given(self) -> None:
         shortener = URLShortener(SequentialCodes())
         for url in ("HTTPS://example.com/a", "Http://Example.com/B"):
