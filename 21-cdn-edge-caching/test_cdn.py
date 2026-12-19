@@ -24,6 +24,14 @@ class CacheKeyTest(unittest.TestCase):
         self.assertNotEqual(normalized_key("https://s.example/p?lang=en"),
                             normalized_key("https://s.example/p?lang=fr"))
 
+    def test_non_utf8_query_bytes_keep_distinct_keys(self) -> None:
+        self.assertNotEqual(normalized_key("https://a.com/s?q=caf%E9"),
+                            normalized_key("https://a.com/s?q=caf%E8"))
+
+    def test_valid_utf8_query_keeps_its_key(self) -> None:
+        url = "https://a.com/s?q=caf%C3%A9"
+        self.assertEqual(normalized_key(url), url)
+
     def test_the_order_of_a_repeated_parameter_still_matters(self) -> None:
         # Regression for #41: sorting by (name, value) gave these two the same key, so the edge
         # could serve the "price, then date" page to someone who asked for "date, then price".
