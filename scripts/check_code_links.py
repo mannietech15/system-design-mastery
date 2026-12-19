@@ -1,4 +1,4 @@
-"""Fail if any Markdown code link (`name` -> file.py#La[-Lb]) no longer points at `name`.
+"""Check that code links in Markdown still point at the named definition or line range.
 
 Chapter and design READMEs link to code by line, like [`handle`](idempotency.py#L74-L101).
 When a change adds or removes lines above a definition, those links silently drift.
@@ -14,9 +14,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# Match backticked-name links to local .py files with a line or line range, e.g.
-# [`Class.method`](file.py#L10-L20) or [`func`](file.py#L10).
-LINK = re.compile(r"\[`([^`]+)`\]\(([^)#\s]+\.py)#L(\d+)(?:-L(\d+))?\)")
+# Local Python links can name a definition or spell out the line numbers in the label.
+LINE_LABEL = r"(?i:lines?\s+(\d+)(?:(?:\s*-\s*|\s+to\s+)(\d+))?)"
+LINK = re.compile(
+    rf"\[(?:`([^`]+)`|{LINE_LABEL})\]"
+    r"\(([^)#\s]+\.py)#L(\d+)(?:-L(\d+))?\)"
+)
 FENCE_OPEN = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
@@ -64,7 +67,7 @@ def _definition_spans(lines: list[str]) -> list[tuple[str, set[int], int]]:
 
 
 def broken_links(root: Path) -> list[str]:
-    """Return a problem message for every broken backticked code link under `root`."""
+    """Return a problem message for every broken code link under `root`."""
     problems: list[str] = []
     cache: dict[Path, list[str]] = {}
     spans_cache: dict[Path, list[tuple[str, set[int], int]]] = {}
@@ -86,7 +89,7 @@ def broken_links(root: Path) -> list[str]:
                     fence = (marker[0], len(marker))
                     continue
             for match in LINK.finditer(text):
-                label, target_rel, start_s, end_s = match.groups()
+                label, first_s, last_s, target_rel, start_s, end_s = match.groups()
                 if target_rel.startswith(("http://", "https://")):
                     continue
                 link = match.group(0)
@@ -105,6 +108,13 @@ def broken_links(root: Path) -> list[str]:
                         f"{rel_md}:{md_line}: {link} -> line {start} out of range "
                         f"(file has {len(lines)} lines)"
                     )
+                    continue
+                if label is None:
+                    first, last = int(first_s), (int(last_s) if last_s else None)
+                    if (first, last) != (start, end):
+                        problems.append(
+                            f"{rel_md}:{md_line}: {link} -> label and target line numbers differ"
+                        )
                     continue
                 # Strip call args (e.g. `DocumentAPI(check=False)`) and class prefix (`Class.m`).
                 name = label.split("(", 1)[0].rsplit(".", 1)[-1]
