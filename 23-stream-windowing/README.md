@@ -27,9 +27,9 @@ Now two questions have no obvious answer. Does a tap count toward the minute it 
 All in [stream.py](stream.py):
 
 - [`Event` and `Result`](stream.py#L31-L43): an event carries both clocks; a result says whether it's a first answer or an `update`.
-- [`WindowedCount.process`](stream.py#L67-L87): put the event in its window (by event time or processing time), drop it if its window's state is gone ([line 77](stream.py#L77)), publish a correction if the window already fired ([line 81](stream.py#L81)), then move the watermark ([line 84](stream.py#L84)). A whole-number window size uses plain float arithmetic, which is exact for it; a fractional size like 0.1 uses exact fractions ([lines 70-74](stream.py#L70-L74)), because in floats `0.3 % 0.1` is 0.0999... and an event at 0.3 would land in the window starting at 0.2.
-- [`_fire`](stream.py#L94-L105): publish every window the watermark has passed ([line 99](stream.py#L99)), and free state once allowed lateness has expired ([line 103](stream.py#L103)).
-- [`flush`](stream.py#L89-L92): for a finite input, set the watermark to infinity and fire everything.
+- [`WindowedCount.process`](stream.py#L69-L89): put the event in its window (by event time or processing time), drop it if its window's state is gone ([line 79](stream.py#L79)), publish a correction if the window already fired ([line 83](stream.py#L83)), then move the watermark ([line 86](stream.py#L86)). A whole-number window size uses plain float arithmetic, which is exact for it; a fractional size like 0.1 uses exact fractions ([lines 72-76](stream.py#L72-L76)), because in floats `0.3 % 0.1` is 0.0999... and an event at 0.3 would land in the window starting at 0.2.
+- [`_fire`](stream.py#L96-L106): publish every window the watermark has passed ([line 100](stream.py#L100)), and free state once allowed lateness has expired ([line 104](stream.py#L104)). Window ends come from [`_end`](stream.py#L108-L114), which adds a fractional size exactly too: in floats `0.2 + 0.1` is 0.30000000000000004, so window [0.2, 0.3) would not fire when the watermark reached 0.3.
+- [`flush`](stream.py#L91-L94): for a finite input, set the watermark to infinity and fire everything.
 
 ## Run it
 
