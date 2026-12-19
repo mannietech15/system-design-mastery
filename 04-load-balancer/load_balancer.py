@@ -62,10 +62,29 @@ class LeastConnections:
 
     A slow backend finishes requests slowly, so its count stays high and it gets fewer new
     ones. It adapts to speed without ever measuring speed.
+
+    Ties go round in turns, like the nginx least_conn method: if every backend is idle each
+    time a request arrives, min() would always pick the first and the rest get nothing.
     """
 
+    def __init__(self) -> None:
+        self._next = 0  # where the next search for a least-busy backend starts
+
     def choose(self, backends: list[Backend]) -> Backend:
-        return min(backends, key=lambda backend: backend.active / backend.weight)
+        count = len(backends)
+        start = self._next % count
+        best = min(range(count), key=lambda i: backends[i].active / backends[i].weight)
+        least = backends[best].active / backends[best].weight
+        # Walk from where we stopped: the first backend whose load equals the minimum wins,
+        # so equally busy backends take turns instead of the first one taking everything.
+        for step in range(count):
+            index = (start + step) % count
+            if backends[index].active / backends[index].weight == least:
+                best = index
+                break
+        self._next = best + 1
+        return backends[best]
+
 
 
 class SmoothWeightedRoundRobin:

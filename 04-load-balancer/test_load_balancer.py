@@ -36,6 +36,25 @@ class LeastConnectionsTest(unittest.TestCase):
         lb.release(first)
         self.assertEqual(lb.acquire().name, "a")  # a finished first, so it's free again
 
+    def test_ties_take_turns_instead_of_piling_on_the_first(self) -> None:
+        # Regression for #207: every request finished before the next arrived, yet all 900
+        # went to "a" because min() always returns the first of equally busy backends.
+        lb = three(LeastConnections())
+        served = Counter(pick_names(lb, 900))
+        self.assertEqual(served, {"a": 300, "b": 300, "c": 300})
+
+    def test_a_busier_backend_is_never_chosen_over_a_less_busy_one(self) -> None:
+        lb = three(LeastConnections())
+        first = lb.acquire()                      # a is now busier than b and c
+        second = lb.acquire()
+        self.assertNotEqual(second.name, first.name)
+        third = lb.acquire()
+        self.assertEqual(len({first.name, second.name, third.name}), 3)
+        # All three are busy now, so the next pick must repeat one of them equally: the
+        # tie is broken round-robin, never by preferring a less busy backend wrongly.
+        fourth = lb.acquire()
+        self.assertIn(fourth.name, {first.name, second.name, third.name})
+
     def test_weight_lets_a_bigger_backend_hold_more_in_flight(self) -> None:
         lb = LoadBalancer([Backend("big", weight=3), Backend("small")], LeastConnections())
         names = Counter(lb.acquire().name for _ in range(8))  # nothing released

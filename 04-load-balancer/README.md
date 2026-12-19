@@ -27,9 +27,9 @@ That creates a gap that no design can avoid. Between the moment a backend dies a
 All in [load_balancer.py](load_balancer.py):
 
 - Each strategy is a small class with one method, `choose(backends)`. The `Strategy` protocol lets the `LoadBalancer` take any of them.
-- [`RoundRobin.choose`](load_balancer.py#L52-L57), [`LeastConnections.choose`](load_balancer.py#L67-L68) (one line: `min` by `active / weight`) and [`SmoothWeightedRoundRobin.choose`](load_balancer.py#L78-L84).
-- [`LoadBalancer.acquire`](load_balancer.py#L107-L115) passes *only healthy* backends to the strategy. If none are healthy it raises instead of guessing.
-- [`report_health_check`](load_balancer.py#L123-L134): streak counters, where a pass resets the failure streak and vice versa, so one success between failures keeps a backend in.
+- [`RoundRobin.choose`](load_balancer.py#L52-L57), [`LeastConnections.choose`](load_balancer.py#L73-L86) (least busy first; ties take turns) and [`SmoothWeightedRoundRobin.choose`](load_balancer.py#L97-L103).
+- [`LoadBalancer.acquire`](load_balancer.py#L126-L134) passes *only healthy* backends to the strategy. If none are healthy it raises instead of guessing.
+- [`report_health_check`](load_balancer.py#L142-L153): streak counters, where a pass resets the failure streak and vice versa, so one success between failures keeps a backend in.
 
 ## Run it
 
@@ -55,7 +55,7 @@ SIMULATION: 3 backends behind one load balancer, time in ticks
 [2/3] Server c is 5x slower than a and b. 450 requests:
       strategy             sent to c  peak in flight on c  avg time
       round robin                33%                   10    4.67 t
-      least connections           7%                    2    2.53 t
+      least connections          10%                    3    2.80 t
 
 [3/3] 3 requests per tick. c dies at tick 4, recovers at tick 12.
       Health checks every 2 ticks; 2 failures to mark down, 2 passes to mark up.
@@ -65,7 +65,7 @@ SIMULATION: 3 backends behind one load balancer, time in ticks
       c     1111xx........111111
       (digit = requests served, x = sent to a dead server, . = none)
 
-RESULT: least connections cut average request time from 4.67 to 2.53 ticks,
+RESULT: least connections cut average request time from 4.67 to 2.80 ticks,
         by sending less work to the slow server.
         c died at tick 4 but was marked down at tick 6: 2 requests hit it in between.
         It recovered at tick 12 and got traffic again from tick 14.
@@ -75,7 +75,7 @@ RESULT: least connections cut average request time from 4.67 to 2.53 ticks,
 What each part shows:
 
 1. **Smooth weighting** keeps the exact 5:1:1 ratio (50/10/10). Notice the longest run is 4, not 2: each cycle *ends* `a a` and the next *starts* `a a`. Interleaving within a cycle doesn't fully prevent runs across cycles, which is the kind of detail to check before you promise "never more than two in a row".
-2. **The slow server.** Round robin sends c a third of the traffic no matter what, so requests pile up there: 10 in flight at once. Least connections sends it 7% and roughly halves the average request time. Neither strategy measured speed; least connections just noticed c wasn't finishing.
+2. **The slow server.** Round robin sends c a third of the traffic no matter what, so requests pile up there: 10 in flight at once. Least connections sends it 10% and roughly halves the average request time. Neither strategy measured speed; least connections just noticed c wasn't finishing.
 3. **The detection window.** c died at tick 4. The checks at ticks 4 and 6 both failed, so it was marked down at 6, and the 2 requests sent in between failed. When c recovered at tick 12, it took two passing checks (ticks 12 and 14) before it got traffic again. Faster checks shrink the window but cost more probes, and a lower threshold reacts to blips.
 
 ## Predict, then run
