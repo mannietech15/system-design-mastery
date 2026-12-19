@@ -24,6 +24,7 @@ import heapq
 import math
 import random
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Context
 from fractions import Fraction
 
 SECONDS_PER_DAY = 86_400
@@ -51,8 +52,8 @@ def round_to_one_digit(value: float) -> float:
     """3,333,333 becomes 3,000,000: the precision you can carry in your head."""
     if value <= 0:
         return value
-    magnitude = 10 ** math.floor(math.log10(value))
-    return round(value / magnitude) * magnitude
+    # Use the written decimal so a halfway value like 0.15 stays exactly halfway.
+    return float(Context(prec=1, rounding=ROUND_HALF_UP).create_decimal(str(value)))
 
 
 def estimate(assume: Assumptions, rough: bool = False) -> Estimate:
@@ -63,12 +64,12 @@ def estimate(assume: Assumptions, rough: bool = False) -> Estimate:
         raise ValueError("every assumption must be a finite positive number")
     shape = round_to_one_digit if rough else float
     day = ROUGH_SECONDS_PER_DAY if rough else SECONDS_PER_DAY
-    writes, ratio = shape(assume.writes_per_day), shape(assume.reads_per_write)
+    writes, ratio, size, years, peak = map(shape, fields)
     writes_per_second = writes / day
     reads_per_second = writes_per_second * ratio
-    days_kept = (400 if rough else 365) * assume.retention_years  # 400: easy to multiply
-    return Estimate(writes_per_second, reads_per_second, reads_per_second * assume.peak_factor,
-                    writes * days_kept * shape(assume.bytes_per_record))
+    days_kept = (400 if rough else 365) * years  # 400: easy to multiply
+    return Estimate(writes_per_second, reads_per_second, reads_per_second * peak,
+                    writes * days_kept * size)
 
 
 @dataclass(frozen=True)

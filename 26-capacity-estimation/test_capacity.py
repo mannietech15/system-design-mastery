@@ -34,6 +34,19 @@ class EstimateTest(unittest.TestCase):
         self.assertEqual(round_to_one_digit(0.042), 0.04)
         self.assertEqual(round_to_one_digit(7), 7)
 
+    def test_halves_round_up(self) -> None:
+        for value in range(1_500, 9_000, 1_000):
+            with self.subTest(value=value):
+                self.assertEqual(round_to_one_digit(value), value + 500)
+        self.assertEqual(round_to_one_digit(0.15), 0.2)
+        self.assertEqual(round_to_one_digit(0.149), 0.1)
+
+    def test_rough_estimate_rounds_retention_and_peak_factor(self) -> None:
+        inputs = Assumptions(1e6, 10, 500, retention_years=2.6, peak_factor=2.6)
+        rounded = Assumptions(1e6, 10, 500, retention_years=3, peak_factor=3)
+        self.assertEqual(estimate(inputs, rough=True), estimate(rounded, rough=True))
+        self.assertNotEqual(estimate(inputs), estimate(rounded))
+
     def test_the_rough_estimate_stays_within_the_right_order_of_magnitude(self) -> None:
         exact, rough = estimate(SHORTENER), estimate(SHORTENER, rough=True)
         for name in ("writes_per_second", "reads_per_second", "peak_reads_per_second",
