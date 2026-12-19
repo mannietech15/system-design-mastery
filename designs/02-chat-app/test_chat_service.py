@@ -165,6 +165,22 @@ class PhoneTest(unittest.TestCase):
                     self.assertEqual(phone.shown["team"], service.history(user, "team"))
                     self.assertEqual(len(service.inboxes[user]), 0)
 
+    def test_a_new_user_can_sync_and_no_inbox_is_created(self) -> None:
+        service, _ = make_service()
+        newcomer = Phone(service, "new-user")
+        newcomer.sync()
+        self.assertEqual(newcomer.shown, {})
+        self.assertNotIn("new-user", service.inboxes)
+
+    def test_a_phone_that_synced_early_still_gets_messages_after_joining(self) -> None:
+        service, _ = make_service()
+        newcomer = Phone(service, "new-user")
+        newcomer.sync()
+        service.create("late", ["ana", "new-user"])
+        Phone(service, "ana").send("late", "hi", "m1", "chat-1")
+        newcomer.sync()
+        self.assertEqual([m.text for m in newcomer.shown["late"]], ["hi"])
+
     def test_negative_after_seq_raises(self) -> None:
         service, _ = make_service()
         service.send("ana", "team", "hello", "m1", "chat-1")

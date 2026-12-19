@@ -137,7 +137,9 @@ class Phone:
 
     def sync(self, crashes: Callable[[], bool] = lambda: False) -> None:
         """Handle every visible notice. `crashes()` True: the phone dies before acking."""
-        inbox = self._service.inboxes[self.user]
+        inbox = self._service.inboxes.get(self.user)
+        if inbox is None:
+            return  # never joined a conversation: nothing to show, and don't create an inbox
         while (notice := inbox.receive()) is not None:
             self.notices += 1
             conversation, seq = notice.id.rsplit("#", 1)
