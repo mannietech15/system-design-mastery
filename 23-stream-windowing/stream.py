@@ -83,7 +83,7 @@ class WindowedCount:
             if start in self.fired:  # late but allowed: publish the corrected total now
                 results.append(Result(start, self.totals[start], now, update=True))
         # The watermark trails the newest event time by max_delay, and never goes backwards.
-        self.watermark = max(self.watermark, time - self.max_delay)
+        self.watermark = max(self.watermark, self._watermark_for(time))
         results += self._fire(now)
         self.peak_windows = max(self.peak_windows, len(self.totals))
         return results
@@ -112,3 +112,13 @@ class WindowedCount:
         # In floats 0.2 + 0.1 is 0.30000000000000004, so window [0.2, 0.3) would not fire when
         # the watermark reached 0.3. Add the written decimals exactly instead.
         return float(Fraction(str(start)) + Fraction(str(self.size)) + Fraction(str(extra)))
+
+    def _watermark_for(self, time: float) -> float:
+        """time - max_delay, exact for written decimals like 0.3 - 0.1.
+
+        In floats that is 0.19999999999999998, so a window ending at 0.2 waits for an event
+        that never comes. Whole numbers keep the fast float path.
+        """
+        if float(time).is_integer() and float(self.max_delay).is_integer():
+            return time - self.max_delay
+        return float(Fraction(str(time)) - Fraction(str(self.max_delay)))

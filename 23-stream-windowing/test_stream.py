@@ -33,6 +33,15 @@ class Windows(unittest.TestCase):
         results = feed(counter, at(1.0), at(1.49), at(1.5)) + counter.flush(9.0)
         self.assertEqual([(r.window_start, r.total) for r in results], [(1.0, 2), (1.5, 1)])
 
+    def test_fractional_watermark_is_exact(self) -> None:
+        # Regression for #202: 0.3 - 0.1 is 0.19999999999999998 in floats, so the window
+        # ending at 0.2 did not publish when the watermark reached 0.2.
+        counter = WindowedCount(0.1, max_delay=0.1)
+        results = feed(counter, at(0.1)) + feed(counter, at(0.3))
+        self.assertEqual(counter.watermark, 0.2)
+        self.assertEqual([r.window_start for r in results], [0.1])
+
+
     def test_fractional_window_fires_when_the_watermark_reaches_its_end(self) -> None:
         # In floats 0.2 + 0.1 is 0.30000000000000004, so window [0.2, 0.3) did not fire at 0.3.
         counter = WindowedCount(0.1)
