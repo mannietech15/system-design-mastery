@@ -128,6 +128,14 @@ class GeoIndex:
         if isinstance(radius_km, bool) or not math.isfinite(radius_km) or radius_km < 0:
             raise ValueError(f"radius_km must be a finite number >= 0, got {radius_km!r}")
         cell = encode(lat, lon, self.precision)
+        lat_min, lat_max, lon_min, lon_max = bounds(cell)
+       height = haversine_km(lat_min, lon, lat_max, lon)
+           width = haversine_km(lat, lon_min, lat, lon_max)  # narrows towards the poles
+        if include_neighbours and radius_km > min(height, width):
+            raise ValueError(
+                f"radius_km {radius_km} is larger than a precision-{self.precision} cell "
+                f"here ({width:.2f} km wide x {height:.2f} km tall), so the search could "
+                    f"miss points; use a shorter precision or a smaller radius")
         cells = [cell] + (neighbours(cell) if include_neighbours else [])
         candidates = [point for c in cells for point in self._cells.get(c, {}).items()]
         self.examined = len(candidates)
