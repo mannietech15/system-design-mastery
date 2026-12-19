@@ -2,6 +2,7 @@
 
     python quiz.py          10 random questions from all chapters
     python quiz.py 03       every question for chapter 03
+    python quiz.py 03 05    every question for the selected chapters, shuffled together
     python quiz.py all      every question, shuffled
 
 Type the letter of your answer. After each question you see whether you were right, why,
@@ -43,14 +44,18 @@ def ask(question: Q, ask_input: Callable[[str], str], say: Callable[[str], None]
     return correct
 
 
-def run(selection: str, rng: random.Random, ask_input: Callable[[str], str] = input,
+def run(selection: str | list[str], rng: random.Random, ask_input: Callable[[str], str] = input,
         say: Callable[[str], None] = print) -> tuple[int, int]:
     if selection == "random":
         chosen = rng.sample(QUESTIONS, 10)
     else:
-        chosen = [q for q in QUESTIONS if selection == "all" or q[0] == selection]
-        if not chosen:
-            raise ValueError(f"no questions for chapter {selection!r}")
+        chapters = [selection] if isinstance(selection, str) else selection
+        available = {q[0] for q in QUESTIONS}
+        if selection != "all":
+            for chapter in chapters:
+                if chapter not in available:
+                    raise ValueError(f"no questions for chapter {chapter!r}")
+        chosen = [q for q in QUESTIONS if selection == "all" or q[0] in chapters]
         rng.shuffle(chosen)
     score = sum(ask(question, ask_input, say) for question in chosen)
     say(f"\nScore: {score} / {len(chosen)}")
@@ -61,8 +66,12 @@ def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         sys.exit(0)
-    selection = sys.argv[1].zfill(2) if len(sys.argv) > 1 and sys.argv[1] != "all" else (
-        "all" if len(sys.argv) > 1 else "random")
+    args = sys.argv[1:]
+    selection: str | list[str] = "random"
+    if args == ["all"]:
+        selection = "all"
+    elif args:
+        selection = [arg.zfill(2) for arg in args]
     try:
         run(selection, random.Random())
     except (KeyboardInterrupt, EOFError):

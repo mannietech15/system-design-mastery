@@ -68,6 +68,23 @@ class QuizRunTest(unittest.TestCase):
 
 
 class QuizCliTest(unittest.TestCase):
+    def test_multiple_chapters(self) -> None:
+        with mock.patch.object(sys, "argv", ["quiz.py", "3", "05", "03"]):
+            with mock.patch.object(quiz, "ask", return_value=True) as ask:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    quiz.main()
+        chapters = Counter(call.args[0][0] for call in ask.call_args_list)
+        self.assertEqual(chapters, {"03": 4, "05": 4})
+
+    def test_unknown_later_chapter(self) -> None:
+        with mock.patch.object(sys, "argv", ["quiz.py", "03", "unknown"]):
+            with mock.patch.object(quiz, "ask", return_value=True) as ask:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaises(SystemExit) as error:
+                        quiz.main()
+        self.assertEqual(error.exception.code, 2)
+        ask.assert_not_called()
+
     def test_help_flag_prints_usage_and_exits_zero(self) -> None:
         for flag in ("-h", "--help"):
             with self.subTest(flag=flag):
