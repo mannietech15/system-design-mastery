@@ -167,6 +167,27 @@ class ElectionTest(unittest.TestCase):
         nodes = cluster(size=1)
         self.assertIsNotNone(nodes.run_until_leader(1000))
 
+    def test_non_integer_size_is_refused(self) -> None:
+        # Regression for #142: a float size blew up inside range().
+        for bad in (2.5, True, 0):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    Cluster(bad, random.Random(1))  # type: ignore[arg-type]
+
+    def test_non_finite_or_non_positive_timing_is_refused(self) -> None:
+        nan, inf = float("nan"), float("inf")
+        for kwargs in ({"heartbeat_ms": nan}, {"heartbeat_ms": 0}, {"heartbeat_ms": -5},
+                       {"timeout_ms": (150, inf)}, {"timeout_ms": (nan, 300)}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    Cluster(5, random.Random(1), **kwargs)
+        nodes = cluster()
+        for bad in (-1, nan, inf):
+            with self.subTest(step_ms=bad):
+                with self.assertRaises(ValueError):
+                    nodes.tick(bad)
+
+
     def test_bad_configuration_raises(self) -> None:
         for kwargs in ({"timeout_ms": (0, 10)}, {"timeout_ms": (300, 150)},
                        {"timeout_ms": (150, 300), "heartbeat_ms": 200}):
