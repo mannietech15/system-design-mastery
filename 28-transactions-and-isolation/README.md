@@ -45,8 +45,8 @@ All in [transactions.py](transactions.py). It's longer than most chapters (223 l
 - [`Transaction.put`](transactions.py#L100-L101) writes to a private buffer. That makes a rollback free: drop the buffer.
 - [`Transaction._see`](transactions.py#L103-L111) is where reads differ. Read uncommitted looks in other transactions' buffers ([line 109](transactions.py#L109)). Snapshot and serializable read as of the start ([line 111](transactions.py#L111)).
 - [`Transaction._must_refuse`](transactions.py#L123-L136) is the check at commit. A search is remembered as a question, not as a list of rows ([line 95](transactions.py#L95)). That's how it catches a row that didn't exist yet.
-- [`run`](transactions.py#L150-L188) steps transactions in an exact order. Each one is a Python generator, and every `yield` marks a moment when the other may run.
-- [`count_wrong`](transactions.py#L208-L223) needs no rule per bug. It runs the pair one after the other, both ways round, and calls any other result wrong.
+- [`run`](transactions.py#L150-L198) steps transactions in an exact order. Each one is a Python generator, and every `yield` marks a moment when the other may run.
+- [`count_wrong`](transactions.py#L218-L233) needs no rule per bug. It runs the pair one after the other, both ways round, and calls any other result wrong.
 
 ## Run it
 

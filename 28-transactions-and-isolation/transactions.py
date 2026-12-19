@@ -162,7 +162,11 @@ def run(db: Database, programs: list[Program], level: Isolation,
         nonlocal retries
         if i not in running:
             txn = db.begin(level)  # begins at its first step, not when it was queued
-            running[i] = txn, programs[i](txn)
+            try:
+                running[i] = txn, programs[i](txn)
+            except BaseException:
+                txn.rollback()  # the program failed before it could join the running set
+                raise
         txn, program = running[i]
         try:
             next(program)
@@ -179,12 +183,18 @@ def run(db: Database, programs: list[Program], level: Isolation,
             txn.rollback()
         waiting.discard(i)
 
-    for i in schedule:
-        if i in waiting:
-            step(i)
-    for i in sorted(waiting):
-        while i in waiting:
-            step(i)
+    try:
+        for i in schedule:
+            if i in waiting:
+                step(i)
+        for i in sorted(waiting):
+            while i in waiting:
+                step(i)
+    finally:
+        # A crash stops the whole schedule, including programs paused at a yield.
+        for txn, _ in running.values():
+            if txn in db.active:
+                txn.rollback()
     return Outcome(db.state(), reports, retries)
 
 

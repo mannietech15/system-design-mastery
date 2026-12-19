@@ -123,6 +123,34 @@ class ConflictTest(unittest.TestCase):
 
 
 class RunTest(unittest.TestCase):
+    def test_crash_rolls_back_every_unfinished_program(self) -> None:
+        error = RuntimeError("program failed")
+
+        def crashes(txn):
+            txn.put("balance", 999)
+            yield
+            raise error
+
+        for programs, schedule in [([crashes], [0, 0]), ([crashes, add("b", 1)], [0, 1, 1])]:
+            with self.subTest(schedule=schedule):
+                db = Database({"balance": 10, "b": 0})
+                with self.assertRaises(RuntimeError) as caught:
+                    run(db, programs, UNCOMMITTED, schedule)
+                self.assertIs(caught.exception, error)
+                self.assertEqual(db.active, [])
+                self.assertEqual(db.begin(UNCOMMITTED).get("balance"), 10)
+
+    def test_crash_leaves_other_transactions_and_completed_commits_alone(self) -> None:
+        def fails_to_start(txn):
+            raise ValueError("cannot start")
+
+        db = Database({"a": 1})
+        outside = db.begin(COMMITTED)
+        with self.assertRaises(ValueError):
+            run(db, [add("a", 2), fails_to_start], COMMITTED, [])
+        self.assertEqual(db.active, [outside])
+        self.assertEqual(db.state(), {"a": 3})
+
     def test_a_refused_program_runs_again_with_fresh_reads(self) -> None:
         outcome = run(Database({"a": 0}), [add("a", 1), add("a", 10)], SNAPSHOT, [0, 1, 0, 1, 0, 1])
         self.assertEqual(outcome, ({"a": 11}, [0, 1], 1))
