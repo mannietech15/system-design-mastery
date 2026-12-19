@@ -175,6 +175,39 @@ class CodeLinksTest(unittest.TestCase):
         self.assertIn("ch/README.md:5", problems[0])
         self.assertIn("[`real`](mod.py#L2)", problems[0])
 
+    def test_exact_file_lengths_count_blank_lines_and_the_last_line(self) -> None:
+        self.write("ch/mod.py", "x = 1\n\ny = 2")
+        self.write(
+            "ch/README.md",
+            "All in [mod.py](mod.py), 3 lines:\n"
+            "All in [mod.py](mod.py). It's longer than most chapters (3 lines).\n"
+            "See [mod.py](mod.py) or [another.py](another.py).\n"
+            "All in [mod.py](mod.py), ~20 lines.\n"
+            "See [remote](https://example.org/mod.py), 12 lines.\n"
+            "~~~md\n[missing.py](missing.py), 12 lines.\n~~~\n"
+            "See [mod.py](mod.py). The example below is short (12 lines).\n"
+            "In [mod.py](mod.py), 12 lines changed in this release.\n"
+            "See [mod.py](mod.py) for the example below (12 lines).\n"
+            "See [mod.py](mod.py) and [their guide](guide.md) (12 lines).\n",
+        )
+        self.assertEqual(check_code_links.broken_links(self.root), [])
+
+    def test_reports_stale_file_lengths(self) -> None:
+        self.write("ch/mod.py", "pass\n" * 10)
+        for description in (
+            ", 12 lines:",
+            " (12 lines)",
+            ". It's longer than most chapters (12 lines).",
+        ):
+            with self.subTest(description=description):
+                self.write("ch/README.md", f"# Code\nAll in [mod.py](mod.py){description}\n")
+                problems = check_code_links.broken_links(self.root)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("ch/README.md:2", problems[0])
+                self.assertIn("mod.py", problems[0])
+                self.assertIn("12", problems[0])
+                self.assertIn("10", problems[0])
+
     def test_the_repo_itself_passes(self) -> None:
         self.assertEqual(check_code_links.broken_links(ROOT), [])
 

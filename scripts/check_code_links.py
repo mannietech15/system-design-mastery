@@ -2,6 +2,7 @@
 
 Chapter and design READMEs link to code by line, like [`handle`](idempotency.py#L74-L101).
 When a change adds or removes lines above a definition, those links silently drift.
+Some READMEs also give an exact line count next to a link to the whole file.
 Run it from anywhere: python scripts/check_code_links.py
 """
 
@@ -18,6 +19,13 @@ ROOT = Path(__file__).resolve().parent.parent
 # [`Class.method`](file.py#L10-L20) or [`func`](file.py#L10).
 LINK = re.compile(r"\[`([^`]+)`\]\(([^)#\s]+\.py)#L(\d+)(?:-L(\d+))?\)")
 FENCE_OPEN = re.compile(r"^\s*(`{3,}|~{3,})")
+# Designs say ", 207 lines". Chapters 27 and 28 say "It's longer ... (234 lines)".
+# Avoid counts for a separate example or a description of how many lines changed.
+FILE_LENGTH = re.compile(
+    r"\[[^\[\]]+\]\(([^)#\s]+\.py)\)"
+    r"(?:, (\d+) lines?(?=[.,:]|\s*$)"
+    r"|(?:\. It(?:'s| is) [^\[\]().!?]+)? \((\d+) lines?\))"
+)
 
 
 def _markdown_files(root: Path) -> list[Path]:
@@ -64,7 +72,7 @@ def _definition_spans(lines: list[str]) -> list[tuple[str, set[int], int]]:
 
 
 def broken_links(root: Path) -> list[str]:
-    """Return a problem message for every broken backticked code link under `root`."""
+    """Return a problem message for every broken code link under `root`."""
     problems: list[str] = []
     cache: dict[Path, list[str]] = {}
     spans_cache: dict[Path, list[tuple[str, set[int], int]]] = {}
@@ -85,6 +93,21 @@ def broken_links(root: Path) -> list[str]:
                 if marker[0] != "`" or "`" not in text[open_match.end():]:
                     fence = (marker[0], len(marker))
                     continue
+            for target_rel, plain, parenthesized in FILE_LENGTH.findall(text):
+                if target_rel.startswith(("http://", "https://")):
+                    continue
+                target = (md.parent / target_rel).resolve()
+                if not target.is_file():
+                    problems.append(f"{rel_md}:{md_line}: {target_rel} -> file not found")
+                    continue
+                if target not in cache:
+                    cache[target] = target.read_text(encoding="utf-8").splitlines()
+                actual = len(cache[target])
+                stated = int(plain or parenthesized)
+                if stated != actual:
+                    problems.append(
+                        f"{rel_md}:{md_line}: {target_rel} has {actual} lines, not {stated}"
+                    )
             for match in LINK.finditer(text):
                 label, target_rel, start_s, end_s = match.groups()
                 if target_rel.startswith(("http://", "https://")):
@@ -97,6 +120,7 @@ def broken_links(root: Path) -> list[str]:
                     continue
                 if target not in cache:
                     cache[target] = target.read_text(encoding="utf-8").splitlines()
+                if target not in spans_cache:
                     spans_cache[target] = _definition_spans(cache[target])
                 lines = cache[target]
                 bad_end = end is not None and (end < start or end > len(lines))
