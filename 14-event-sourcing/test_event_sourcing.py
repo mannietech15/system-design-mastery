@@ -94,6 +94,17 @@ class AccountTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             account.withdraw(store, "a", 0)
 
+    def test_non_finite_and_bool_amounts_raise_value_error(self) -> None:
+        store = EventStore()
+        account = opened_with(store, "a", 100)
+        for bad in (float("nan"), float("inf"), float("-inf"), True, False):
+            with self.subTest(amount=bad):
+                with self.assertRaises(ValueError):
+                    store.append("a", "Deposited", bad, expected_version=2)  # type: ignore
+                with self.assertRaises(ValueError):
+                    account.withdraw(store, "a", bad)  # type: ignore
+        self.assertEqual(Account.load(store, "a").balance, 100)
+
     def test_two_decisions_on_the_same_version_cannot_both_be_written(self) -> None:
         store = EventStore()
         first = opened_with(store, "a", 70)
@@ -154,8 +165,10 @@ class SnapshotTest(unittest.TestCase):
                 self.assertEqual(actual.events_applied, events_applied)
 
     def test_bad_interval_raises(self) -> None:
-        with self.assertRaises(ValueError):
-            SnapshotStore(every=0)
+        for bad in (0, -1, 1.5, float("nan"), float("inf"), True, False):
+            with self.subTest(every=bad):
+                with self.assertRaises(ValueError):
+                    SnapshotStore(every=bad)  # type: ignore
 
     def test_negative_after_version_raises(self) -> None:
         store = EventStore()
