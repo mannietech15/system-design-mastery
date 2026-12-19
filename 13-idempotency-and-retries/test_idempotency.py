@@ -99,6 +99,26 @@ class IdempotencyStoreTest(unittest.TestCase):
 
         self.assertEqual(store.handle("k", {"amount": 100}, lambda: "x"), "charged 100")
 
+    def test_editing_the_first_response_does_not_alter_the_replay(self) -> None:
+        store = IdempotencyStore(60, clock=lambda: 0.0)
+        first = store.handle("k", {"amount": 50}, lambda: {"charge": "ch_1", "amount": 50})
+        first["amount"] = 0
+
+        replay = store.handle("k", {"amount": 50}, lambda: {"charge": "ch_2", "amount": 50})
+        self.assertEqual(replay, {"charge": "ch_1", "amount": 50})
+
+    def test_editing_a_replayed_response_does_not_alter_the_next_replay(self) -> None:
+        store = IdempotencyStore(60, clock=lambda: 0.0)
+        response = {"charge": "ch_1", "items": [{"sku": "a", "qty": 1}]}
+        store.handle("k", {}, lambda: response)
+
+        replay = store.handle("k", {}, lambda: {})
+        replay["charge"] = "edited"
+        replay["items"][0]["qty"] = 99  # nested: a shallow copy would still share this dict
+
+        self.assertEqual(store.handle("k", {}, lambda: {}),
+                         {"charge": "ch_1", "items": [{"sku": "a", "qty": 1}]})
+
     def test_a_concurrent_duplicate_sees_in_progress(self) -> None:
         def slow_charge() -> str:
             # While the first request is still running, its duplicate arrives.

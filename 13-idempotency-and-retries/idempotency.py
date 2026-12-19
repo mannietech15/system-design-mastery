@@ -20,6 +20,7 @@ Terms used below:
 
 from __future__ import annotations
 
+import copy
 import math
 import random
 import time
@@ -90,7 +91,8 @@ class IdempotencyStore:
             if not entry.done:
                 raise IdempotencyConflict(f"key {key!r} is still being processed")
             self.replays += 1
-            return entry.response  # type: ignore[return-value]  (stored from this same call)
+            # A copy every time, so no caller can edit the stored answer that later retries get.
+            return copy.deepcopy(entry.response)  # type: ignore[return-value]  (same call)
         # Claim the key BEFORE doing the work, so a concurrent duplicate sees "in progress"
         # instead of starting a second charge. A shallow copy is enough for the flat dicts
         # used here and keeps caller mutations from altering the stored request.
@@ -102,7 +104,10 @@ class IdempotencyStore:
             del self._entries[key]  # nothing happened, so a retry may run it for real
             raise
         created_at = self._entries[key].created_at
-        self._entries[key] = _Entry(stored_params, response, created_at, done=True)
+        # Store a deep copy (a response may be nested), so editing the first response doesn't
+        # change what retries get. A real service stores the serialized bytes and gets this free.
+        stored = copy.deepcopy(response)
+        self._entries[key] = _Entry(stored_params, stored, created_at, done=True)
         return response
 
     def _expire_old(self) -> None:
