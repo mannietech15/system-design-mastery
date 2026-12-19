@@ -43,27 +43,32 @@ class RangePartitioner:
     def __init__(self, boundaries: list[str]) -> None:
         if boundaries != sorted(set(boundaries)):
             raise ValueError("boundaries must be sorted and unique")
-        self.boundaries = boundaries
+        self.boundaries = list(boundaries)  # a copy: the caller editing theirs must not move ours
         self.shard_count = len(boundaries) + 1
 
     def shard_for(self, key: str) -> int:
         return bisect.bisect_right(self.boundaries, key)
 
     def shards_for_range(self, low: str, high: str) -> list[int]:
+        if low > high:  # no key satisfies low <= key <= high, so no shard needs to be asked
+            return []
         # Neighbouring keys live together, so a range maps to a short run of shards.
         return list(range(self.shard_for(low), self.shard_for(high) + 1))
 
 
 class HashPartitioner:
     def __init__(self, shard_count: int) -> None:
-        if shard_count < 1:
-            raise ValueError(f"shard_count must be >= 1, got {shard_count}")
+        # bool is an int subclass, but True as "1 shard" is almost surely a mistake.
+        if not isinstance(shard_count, int) or isinstance(shard_count, bool) or shard_count < 1:
+            raise ValueError(f"shard_count must be an int >= 1, got {shard_count!r}")
         self.shard_count = shard_count
 
     def shard_for(self, key: str) -> int:
         return stable_hash(key) % self.shard_count
 
     def shards_for_range(self, low: str, high: str) -> list[int]:
+        if low > high:  # same rule as RangePartitioner: an empty range asks no shard
+            return []
         # Hashing scatters neighbours, so any key in the range could be anywhere: ask everyone.
         return list(range(self.shard_count))
 
