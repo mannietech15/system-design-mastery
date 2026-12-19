@@ -50,6 +50,32 @@ class ElectionTest(unittest.TestCase):
         self.assertNotEqual(new, old)
         self.assertGreater(new_term, old_term)
 
+    def test_a_restarted_follower_leaves_the_healthy_leader_alone(self) -> None:
+        # Regression for #195: it came back with the deadline from before its crash, long past,
+        # and started an election at once in 907 of 1,000 clusters.
+        for seed in range(100):
+            nodes = cluster(seed=seed)
+            nodes.run_until_leader(5000)
+            (leader, term), = nodes.leaders()
+            follower = (leader + 1) % 5
+            nodes.nodes[follower].alive = False
+            for _ in range(100):
+                nodes.tick()
+            nodes.restart(follower)
+            for _ in range(100):
+                nodes.tick()
+            self.assertEqual(nodes.leaders(), [(leader, term)], f"seed {seed}")
+
+    def test_a_crashed_leader_restarts_as_a_follower_and_keeps_its_vote(self) -> None:
+        nodes = cluster()
+        nodes.run_until_leader(2000)
+        (old, term), = nodes.leaders()
+        nodes.nodes[old].alive = False
+        nodes.restart(old)
+        node = nodes.nodes[old]
+        self.assertEqual((node.alive, node.role), (True, Role.FOLLOWER))
+        self.assertEqual((node.term, node.voted_for), (term, old))  # can't vote again this term
+
     def test_a_minority_side_cannot_elect_a_leader(self) -> None:
         nodes = cluster()
         nodes.run_until_leader(2000)

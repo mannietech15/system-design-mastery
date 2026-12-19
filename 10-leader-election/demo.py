@@ -51,7 +51,7 @@ def main() -> None:
     second_id, _ = cluster.leaders()[0]
     print(f"[2/4] Node {first_id} crashes at t={crash_at:.0f} ms. New leader {took:.0f} ms later "
           f"-> {describe(cluster)}")
-    cluster.nodes[first_id].alive = True  # it restarts as a follower and catches up
+    cluster.restart(first_id)  # it restarts as a follower and catches up
     for _ in range(30):
         cluster.tick()
     print()

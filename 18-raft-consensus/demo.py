@@ -42,7 +42,8 @@ def chaos(seed: int, check_log_on_vote: bool) -> tuple[int, int]:
             rng.choice(cluster.nodes).alive = False
         elif roll < 0.05:
             for node in cluster.nodes:
-                node.alive = True  # restarts keep their log: Raft stores it on disk
+                if not node.alive:
+                    cluster.restart(node.id)  # it keeps its log: Raft stores it on disk
         elif roll < 0.07:
             ids = list(range(5))
             rng.shuffle(ids)
@@ -75,7 +76,7 @@ def main() -> None:
     cluster.propose(new, "set z=5")
     settle(cluster)
     before = logs(cluster, [leader])
-    cluster.nodes[leader].alive = True
+    cluster.restart(leader)
     settle(cluster)
     print(f"[2/4] n{leader} appends 'set z=9' at index {lost_index}, then crashes before "
           "sending it to anyone")

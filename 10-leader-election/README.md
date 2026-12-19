@@ -26,10 +26,11 @@ This chapter follows the election half of **Raft**, a widely used consensus algo
 
 All in [leader_election.py](leader_election.py). The network is an in-memory lookup, so `partition()` just puts nodes in groups that can't reach each other.
 
-- [`_see_term`](leader_election.py#L87-L90): the single rule that resolves most conflicts. Higher term seen, so become a follower in that term.
-- [`_send_heartbeats`](leader_election.py#L92-L101): followers reset their timers. If the leader meets a node with a higher term, it steps down.
-- [`_request_votes`](leader_election.py#L103-L117): asks every reachable node for its vote. A candidate that meets a higher term stops at once and follows it, the same rule as `_see_term`. The one-vote-per-term check is [`_grants_vote`](leader_election.py#L119-L121).
-- [`tick`](leader_election.py#L127-L145): every node whose timer expired becomes a candidate *in the same instant*, before any votes are counted. That's what lets identical timeouts produce split votes, as they would in a real cluster.
+- [`restart`](leader_election.py#L82-L88): a crashed node comes back as a follower, whatever it was before, and waits a full timeout for a heartbeat. With its old, expired deadline it would start an election at once and unseat a healthy leader. It keeps its term and vote, so it can't vote twice in one term.
+- [`_see_term`](leader_election.py#L95-L98): the single rule that resolves most conflicts. Higher term seen, so become a follower in that term.
+- [`_send_heartbeats`](leader_election.py#L100-L109): followers reset their timers. If the leader meets a node with a higher term, it steps down.
+- [`_request_votes`](leader_election.py#L111-L125): asks every reachable node for its vote. A candidate that meets a higher term stops at once and follows it, the same rule as `_see_term`. The one-vote-per-term check is [`_grants_vote`](leader_election.py#L127-L129).
+- [`tick`](leader_election.py#L135-L153): every node whose timer expired becomes a candidate *in the same instant*, before any votes are counted. That's what lets identical timeouts produce split votes, as they would in a real cluster.
 
 ## Run it
 

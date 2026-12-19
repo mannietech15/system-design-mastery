@@ -19,7 +19,7 @@
 <text class="l a10" x="24" y="256" fill="#ECE8E1"></text>
 <text class="l a11" x="24" y="274" fill="#ECE8E1">[3/4] Partition: old leader n3 + n0 (2 of 5) vs the other 3</text>
 <text class="l a12" x="24" y="292" fill="#ECE8E1">      n3 accepted writes at indexes [5, 6] but its commit index stayed at 4: no majority</text>
-<text class="l a13" x="24" y="310" fill="#ECE8E1">      the majority elected n1 and committed &#x27;set w=100&#x27;.</text>
+<text class="l a13" x="24" y="310" fill="#ECE8E1">      the majority elected n4 and committed &#x27;set w=100&#x27;.</text>
 <text class="l a14" x="24" y="328" fill="#ECE8E1">      After healing, n3 discarded its 2 uncommitted writes;</text>
 <text class="l a15" x="24" y="346" fill="#ECE8E1">      every node applied the same 5 commands: True</text>
 <text class="l a16" x="24" y="364" fill="#ECE8E1"></text>
@@ -27,9 +27,9 @@
 <text class="l a18" x="24" y="400" fill="#ECE8E1">      Unsafe run = two nodes applied different commands at the same log position.</text>
 <text class="l a19" x="24" y="418" fill="#ECE8E1">      vote rule                                  unsafe runs</text>
 <text class="l a20" x="24" y="436" fill="#ECE8E1">      Raft: candidate&#x27;s log must be current                0</text>
-<text class="l a21" x="24" y="454" fill="#ECE8E1">      ignore the logs when voting                        191</text>
+<text class="l a21" x="24" y="454" fill="#ECE8E1">      ignore the logs when voting                        143</text>
 <text class="l a22" x="24" y="472" fill="#ECE8E1"></text>
 <text class="l a23" x="24" y="490" fill="#FFB224">RESULT: committed writes survived a leader crash and a partition. In 200 chaos runs Raft&#x27;s</text>
-<text class="l a24" x="24" y="508" fill="#FFB224">        voting rule allowed 0 safety violations; without it, 191 runs ended with nodes</text>
+<text class="l a24" x="24" y="508" fill="#FFB224">        voting rule allowed 0 safety violations; without it, 143 runs ended with nodes</text>
 <text class="l a25" x="24" y="526" fill="#FFB224">        disagreeing about what had been committed.</text>
 </svg>

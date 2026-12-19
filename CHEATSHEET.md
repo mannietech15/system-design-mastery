@@ -46,7 +46,7 @@ Every chapter on one page: the idea, the trade-off, a number worth remembering (
 | [10 Leader Election](10-leader-election/) | Terms, one vote per term, majority wins, random timeouts | Short timeouts mean fast failover but more false elections | Identical timeouts deadlocked 100 of 100 elections | "How do nodes elect a leader?" |
 | [15 Gossip Protocol](15-gossip-protocol/) | Random peers swap state each round; news spreads like an infection | Scales to thousands of nodes, but only eventually consistent | 10,000 nodes learned an update in 11 rounds | "How do 5,000 nodes track membership?" |
 | [17 Merkle Trees](17-merkle-trees/) | Hash of hashes; equal roots mean equal data, and you descend only where they differ | Leaves too big send extra data; too small make the tree large | 47 comparisons found 3 bad keys among 100,000 | "How do replicas find what differs?" |
-| [18 Raft Consensus](18-raft-consensus/) | A replicated log; commit on a majority; only up-to-date nodes can win votes | Every write costs a majority round trip | 0 safety violations in 200 chaos runs with the vote rule, 191 without | "How do machines agree on a sequence of writes?" |
+| [18 Raft Consensus](18-raft-consensus/) | A replicated log; commit on a majority; only up-to-date nodes can win votes | Every write costs a majority round trip | 0 safety violations in 200 chaos runs with the vote rule, 143 without | "How do machines agree on a sequence of writes?" |
 
 ## Security
 

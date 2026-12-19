@@ -48,7 +48,7 @@ class ReplicationTest(unittest.TestCase):
         for n in range(5):
             cluster.propose(leader, f"w{n}")
         settle(cluster)
-        cluster.nodes[lagging].alive = True
+        cluster.restart(lagging)
         settle(cluster)
         self.assertEqual(cluster.applied[lagging], [f"w{n}" for n in range(5)])
 
@@ -64,7 +64,7 @@ class SafetyTest(unittest.TestCase):
         new = cluster.leaders()[0][0]
         cluster.propose(new, "won")
         settle(cluster)
-        cluster.nodes[leader].alive = True
+        cluster.restart(leader)
         settle(cluster)
         self.assertEqual([e.command for e in cluster.logs[leader]], ["keep", "won"])
 
@@ -94,7 +94,8 @@ class SafetyTest(unittest.TestCase):
                     rng.choice(cluster.nodes).alive = False
                 elif roll < 0.06:
                     for node in cluster.nodes:
-                        node.alive = True
+                        if not node.alive:
+                            cluster.restart(node.id)
                 elif roll < 0.08:
                     cluster.partition({0, 1}, {2, 3, 4})
                 elif roll < 0.10:

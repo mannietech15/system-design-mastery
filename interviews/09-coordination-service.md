@@ -31,7 +31,7 @@ each node: Raft log --> state machine (key-value map + leases), snapshots for co
 ## 5. Deep dives (15 min)
 
 **Agreeing on every write.** ([chapter 18](../18-raft-consensus/))
-Use Raft: the leader appends each write to its log, replicates it, and commits once a majority stores it. The critical safety rule is that nodes vote only for candidates whose log is at least as up to date as theirs. In chapter 18's chaos test, 200 randomized crash-and-partition runs produced 0 safety violations with that rule and 191 without it.
+Use Raft: the leader appends each write to its log, replicates it, and commits once a majority stores it. The critical safety rule is that nodes vote only for candidates whose log is at least as up to date as theirs. In chapter 18's chaos test, 200 randomized crash-and-partition runs produced 0 safety violations with that rule and 143 without it.
 
 **Leader election.** ([chapter 10](../10-leader-election/))
 Randomized election timeouts prevent split votes: with identical timeouts, 100 of 100 elections deadlocked in chapter 10's simulation. A partitioned old leader may still *believe* it leads, but it can't commit anything without a majority.

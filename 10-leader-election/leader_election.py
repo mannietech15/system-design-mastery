@@ -79,6 +79,14 @@ class Cluster:
     def _reachable(self, a: Node, b: Node) -> bool:
         return a.alive and b.alive and self._group[a.id] == self._group[b.id]
 
+    def restart(self, node_id: int) -> None:
+        """Bring a crashed node back. It keeps its term and vote, which Raft stores on disk: a
+        node that forgot its vote could vote twice in one term and elect two leaders."""
+        node = self.nodes[node_id]
+        node.alive = True
+        node.role = Role.FOLLOWER  # whatever it was before the crash, it must ask again
+        self._reset_timer(node)  # the old deadline has passed: it would unseat a healthy leader
+
     # ---- the protocol ----
 
     def _reset_timer(self, node: Node) -> None:

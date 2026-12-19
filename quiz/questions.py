@@ -292,7 +292,7 @@ QUESTIONS: list[Q] = [
       "It has more commands", "It was written last"), 1,
      "This is the exact rule from section 5.4.1 of the Raft paper."),
     ("18", "Without the vote rule, what happened in the demo's 200 chaos runs?",
-     ("Nothing", "191 runs ended with nodes disagreeing about committed writes",
+     ("Nothing", "143 runs ended with nodes disagreeing about committed writes",
       "The cluster stopped", "Writes got faster"), 1,
      "With the rule, 0 runs violated safety."),
     ("19", "Which replication mode tells the client \"saved\" only after EVERY replica has the "

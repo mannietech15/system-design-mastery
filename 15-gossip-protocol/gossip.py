@@ -71,12 +71,13 @@ class Cluster:
     def _exchange(self, sender: Node, receiver: Node,
                   start: dict[int, dict[str, tuple[int, str]]]) -> None:
         # Push-pull: each side sends its view, so news travels in both directions at once.
-        # Each direction is a separate message that may be lost. Views are taken from the
-        # START of the round: news learned this round can't hop onward until the next one.
+        # Views are taken from the START of the round: news learned this round can't hop
+        # onward until the next one.
         for source, target in ((sender, receiver), (receiver, sender)):
             self.messages += 1
-            if self._rng.random() >= self.loss:
-                target.merge(start[source.id], self.round)
+            if self._rng.random() < self.loss:
+                return  # lost. If it was the request, the peer never knew to send a reply.
+            target.merge(start[source.id], self.round)
 
     def tick(self) -> None:
         self.round += 1

@@ -35,7 +35,7 @@ Three files: the store, the chaos that attacks it, and the checker that judges i
   - [`Replica`](kv_store.py#L43-L73): one node's data, built only from the log. Note [lines 51 to 53](kv_store.py#L51-L53): the dedupe store's clock is the *log position*, not the time. Replicas apply the log at different moments, so with a wall clock one replica could forget a request id before it meets the retry and another after, and their data would differ. The tests show exactly that happening.
   - [`_send`](kv_store.py#L133-L151): asks a node that believes it's leader to append the request. [Lines 141 to 145](kv_store.py#L141-L145) are the first bug the demo switches on: answer a read from that node's own copy, skipping the log.
   - [`_poll`](kv_store.py#L162-L177): the ack rule. "My index is committed" is not enough: if the leader lost its job, a new leader may have put a *different* request at that index. [Lines 165 to 171](kv_store.py#L165-L171) accept the answer only if the entry there still has the term it was proposed in, which by Raft's log matching rule means it's the same entry. Otherwise the client sends the request again, with the same id.
-- [chaos.py](chaos.py), 64 lines. [`run_chaos`](chaos.py#L24-L48) runs 6 clients, one request at a time each, for 3 simulated seconds while [`_fault`](chaos.py#L51-L64) crashes nodes, restarts them and cuts one node off from its group. Then everything heals and every open request either gets its answer or gives up.
+- [chaos.py](chaos.py), 68 lines. [`run_chaos`](chaos.py#L24-L47) runs 6 clients, one request at a time each, for 3 simulated seconds while [`_fault`](chaos.py#L56-L68) crashes nodes, restarts them and cuts one node off from its group. Then everything heals and every open request either gets its answer or gives up.
 - [linearizability.py](linearizability.py), 106 lines. [`linearizable`](linearizability.py#L45-L72) searches for one order that fits: try each request that may go next, recurse, back up on a contradiction, and remember states that already failed. [`failing_keys`](linearizability.py#L75-L80) checks one key at a time, which is enough: a history is linearizable if and only if every key's history is. [`shrink`](linearizability.py#L91-L106) drops requests while the history still fails, but never a write that a remaining read saw, so the proof it prints is honest.
 
 ## Run it
@@ -64,39 +64,39 @@ SIMULATION: a key-value store of 3 shards x 3 replicas, built from chapters 03, 
       the 3 replicas of shard-2 hold: ['a,b,', 'a,b,', 'a,b,']
 
 [2/4] Faults: 50 seeded runs of 3 seconds each, then a calm stretch.
-      operations 8,382, client gave up on 29, crashes 165, partitions 181
-      retries sent 697, duplicate copies dropped 168, Raft safety violations 0
+      operations 8,523, client gave up on 35, crashes 164, partitions 182
+      retries sent 663, duplicate copies dropped 149, Raft safety violations 0
       checker: 50 of 50 runs linearizable
 
 [3/4] Bug 1: a leader answers reads from its own copy (local_reads=True).
-      operations 11,420, client gave up on 40, crashes 159, partitions 186
-      retries sent 854, duplicate copies dropped 223, Raft safety violations 0
+      operations 10,975, client gave up on 46, crashes 156, partitions 185
+      retries sent 891, duplicate copies dropped 241, Raft safety violations 0
       checker: 21 of 50 runs linearizable
       shortest history no single order explains (2 operations):
         client 3  append k1 '5,'             invoked 1, answered 2
         client 3  get k1 -> None             invoked 3, answered 4
 
 [4/4] Bug 2: replicas don't drop duplicate requests (dedupe=False).
-      operations 8,382, client gave up on 29, crashes 165, partitions 181
-      retries sent 697, duplicate copies dropped 0, Raft safety violations 0
-      checker: 43 of 50 runs linearizable
+      operations 8,523, client gave up on 35, crashes 164, partitions 182
+      retries sent 663, duplicate copies dropped 0, Raft safety violations 0
+      checker: 41 of 50 runs linearizable
       shortest history no single order explains (3 operations):
-        client 3  set k1 '52,'               invoked 1, answered 2
-        client 2  append k1 '53,'            invoked 3, answered 5
-        client 3  get k1 -> '52,53,53,53,'   invoked 4, answered 6
+        client 1  set k0 '21,'               invoked 1, answered 2
+        client 1  append k0 '28,'            invoked 3, answered 5
+        client 0  get k0 -> '21,28,28,'      invoked 4, answered 6
 
 RESULT: the store passed the checker on 50 of 50 seeded runs. Reads from a leader's own copy
-        failed 29; skipping dedupe failed 7. The checker knows nothing about Raft:
+        failed 29; skipping dedupe failed 9. The checker knows nothing about Raft:
         it only asks whether one plain dict could have given every answer the clients saw.
 ```
 <!-- demo-output:end -->
 
 What to notice:
 
-- **Part 2: hundreds of faults, zero wrong answers.** Across 50 runs, 165 crashes and 181 partitions prompted 697 retries, and 168 times a retried request reached the log twice. Each replica dropped those copies. The checker found one valid order for every run. 29 requests got no answer at all before the client gave up; the checker allows each of them to have happened or not.
-- **Part 3: Raft was fine, the reads were not.** Raft safety violations stayed at 0, yet 29 of 50 runs failed. The proof: an append of `5,` completed, but a later read of the same key found nothing. An old leader, cut off by a partition or just restarted after a crash, still believes it's leader, and its own copy misses every write the majority made since. Consensus protects the log; it can't protect a read that skips it.
-- **Part 4: a retry is a second request.** Without dedupe, 7 of 50 runs failed. One append of `53,` shows up three times in a read. Appending is not safe to repeat, and a client that never heard back has to retry, even though the first copy may already have committed. Notice that `set` alone would never have shown this bug, because writing the same value twice gives the same data. That's why the workload includes `append`.
-- **The proofs are short.** Each run records about 160 requests, but `shrink` cut the two examples above down to just 2 or 3 contradictory requests. A proof you can read in five seconds is a bug report someone will fix.
+- **Part 2: hundreds of faults, zero wrong answers.** Across 50 runs, 164 crashes and 182 partitions prompted 663 retries, and 149 times a retried request reached the log twice. Each replica dropped those copies. The checker found one valid order for every run. 35 requests got no answer at all before the client gave up; the checker allows each of them to have happened or not.
+- **Part 3: Raft was fine, the reads were not.** Raft safety violations stayed at 0, yet 29 of 50 runs failed. The proof: an append of `5,` completed, but a later read of the same key found nothing. An old leader, cut off by a partition, still believes it's leader, and its own copy misses every write the majority made since. Consensus protects the log; it can't protect a read that skips it.
+- **Part 4: a retry is a second request.** Without dedupe, 9 of 50 runs failed. One append of `28,` shows up twice in a read. Appending is not safe to repeat, and a client that never heard back has to retry, even though the first copy may already have committed. Notice that `set` alone would never have shown this bug, because writing the same value twice gives the same data. That's why the workload includes `append`.
+- **The proofs are short.** The runs record about 170 to 220 requests each on average, but `shrink` cut the two examples above down to just 2 or 3 contradictory requests. A proof you can read in five seconds is a bug report someone will fix.
 
 ## Predict, then run
 
@@ -118,9 +118,9 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
 
    <!-- predict: SHARDS, REPLICAS = 3, 3 => SHARDS, REPLICAS = 3, 5 -->
    ```text
-   failed 31; skipping dedupe failed 4. The checker knows nothing about Raft:
+   failed 32; skipping dedupe failed 2. The checker knows nothing about Raft:
    ```
-   No: 31 of 50 runs still fail with reads from a leader's own copy. More replicas make the data harder to lose, but a cut-off leader still believes it's leader and still answers from what it has. Replication doesn't fix a read path that skips the log.
+   No: 32 of 50 runs still fail with reads from a leader's own copy. More replicas make the data harder to lose, but a cut-off leader still believes it's leader and still answers from what it has. Replication doesn't fix a read path that skips the log.
    </details>
 
 3. **`FAULT_CHANCE = 0.2`**: four times as many faults. How short can a proof get?
@@ -131,9 +131,9 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
    shortest history no single order explains (2 operations):
    client 4  append k0 '1,'             invoked 1, answered 2
    client 5  get k0 -> None             invoked 3, answered 4
-   operations 5,153, client gave up on 27, crashes 601, partitions 712
+   operations 4,886, client gave up on 34, crashes 597, partitions 707
    ```
-   Two requests. An append was acknowledged, and a read that started after it found nothing at all: the read reached an old leader that had missed the append completely. Meanwhile the correct store still passes 50 of 50 runs, through 601 crashes and 712 partitions.
+   Two requests. An append was acknowledged, and a read that started after it found nothing at all: the read reached an old leader that had missed the append completely. Meanwhile the correct store still passes 50 of 50 runs, through 597 crashes and 707 partitions.
    </details>
 
 ## How it's done in production

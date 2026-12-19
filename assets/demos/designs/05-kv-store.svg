@@ -17,28 +17,28 @@
 <text class="l a8" x="24" y="220" fill="#ECE8E1">      the 3 replicas of shard-2 hold: [&#x27;a,b,&#x27;, &#x27;a,b,&#x27;, &#x27;a,b,&#x27;]</text>
 <text class="l a9" x="24" y="238" fill="#ECE8E1"></text>
 <text class="l a10" x="24" y="256" fill="#ECE8E1">[2/4] Faults: 50 seeded runs of 3 seconds each, then a calm stretch.</text>
-<text class="l a11" x="24" y="274" fill="#ECE8E1">      operations 8,382, client gave up on 29, crashes 165, partitions 181</text>
-<text class="l a12" x="24" y="292" fill="#ECE8E1">      retries sent 697, duplicate copies dropped 168, Raft safety violations 0</text>
+<text class="l a11" x="24" y="274" fill="#ECE8E1">      operations 8,523, client gave up on 35, crashes 164, partitions 182</text>
+<text class="l a12" x="24" y="292" fill="#ECE8E1">      retries sent 663, duplicate copies dropped 149, Raft safety violations 0</text>
 <text class="l a13" x="24" y="310" fill="#ECE8E1">      checker: 50 of 50 runs linearizable</text>
 <text class="l a14" x="24" y="328" fill="#ECE8E1"></text>
 <text class="l a15" x="24" y="346" fill="#ECE8E1">[3/4] Bug 1: a leader answers reads from its own copy (local_reads=True).</text>
-<text class="l a16" x="24" y="364" fill="#ECE8E1">      operations 11,420, client gave up on 40, crashes 159, partitions 186</text>
-<text class="l a17" x="24" y="382" fill="#ECE8E1">      retries sent 854, duplicate copies dropped 223, Raft safety violations 0</text>
+<text class="l a16" x="24" y="364" fill="#ECE8E1">      operations 10,975, client gave up on 46, crashes 156, partitions 185</text>
+<text class="l a17" x="24" y="382" fill="#ECE8E1">      retries sent 891, duplicate copies dropped 241, Raft safety violations 0</text>
 <text class="l a18" x="24" y="400" fill="#ECE8E1">      checker: 21 of 50 runs linearizable</text>
 <text class="l a19" x="24" y="418" fill="#ECE8E1">      shortest history no single order explains (2 operations):</text>
 <text class="l a20" x="24" y="436" fill="#ECE8E1">        client 3  append k1 &#x27;5,&#x27;             invoked 1, answered 2</text>
 <text class="l a21" x="24" y="454" fill="#ECE8E1">        client 3  get k1 -&gt; None             invoked 3, answered 4</text>
 <text class="l a22" x="24" y="472" fill="#ECE8E1"></text>
 <text class="l a23" x="24" y="490" fill="#ECE8E1">[4/4] Bug 2: replicas don&#x27;t drop duplicate requests (dedupe=False).</text>
-<text class="l a24" x="24" y="508" fill="#ECE8E1">      operations 8,382, client gave up on 29, crashes 165, partitions 181</text>
-<text class="l a25" x="24" y="526" fill="#ECE8E1">      retries sent 697, duplicate copies dropped 0, Raft safety violations 0</text>
-<text class="l a26" x="24" y="544" fill="#ECE8E1">      checker: 43 of 50 runs linearizable</text>
+<text class="l a24" x="24" y="508" fill="#ECE8E1">      operations 8,523, client gave up on 35, crashes 164, partitions 182</text>
+<text class="l a25" x="24" y="526" fill="#ECE8E1">      retries sent 663, duplicate copies dropped 0, Raft safety violations 0</text>
+<text class="l a26" x="24" y="544" fill="#ECE8E1">      checker: 41 of 50 runs linearizable</text>
 <text class="l a27" x="24" y="562" fill="#ECE8E1">      shortest history no single order explains (3 operations):</text>
-<text class="l a28" x="24" y="580" fill="#ECE8E1">        client 3  set k1 &#x27;52,&#x27;               invoked 1, answered 2</text>
-<text class="l a29" x="24" y="598" fill="#ECE8E1">        client 2  append k1 &#x27;53,&#x27;            invoked 3, answered 5</text>
-<text class="l a30" x="24" y="616" fill="#ECE8E1">        client 3  get k1 -&gt; &#x27;52,53,53,53,&#x27;   invoked 4, answered 6</text>
+<text class="l a28" x="24" y="580" fill="#ECE8E1">        client 1  set k0 &#x27;21,&#x27;               invoked 1, answered 2</text>
+<text class="l a29" x="24" y="598" fill="#ECE8E1">        client 1  append k0 &#x27;28,&#x27;            invoked 3, answered 5</text>
+<text class="l a30" x="24" y="616" fill="#ECE8E1">        client 0  get k0 -&gt; &#x27;21,28,28,&#x27;      invoked 4, answered 6</text>
 <text class="l a31" x="24" y="634" fill="#ECE8E1"></text>
 <text class="l a32" x="24" y="652" fill="#FFB224">RESULT: the store passed the checker on 50 of 50 seeded runs. Reads from a leader&#x27;s own copy</text>
-<text class="l a33" x="24" y="670" fill="#FFB224">        failed 29; skipping dedupe failed 7. The checker knows nothing about Raft:</text>
+<text class="l a33" x="24" y="670" fill="#FFB224">        failed 29; skipping dedupe failed 9. The checker knows nothing about Raft:</text>
 <text class="l a34" x="24" y="688" fill="#FFB224">        it only asks whether one plain dict could have given every answer the clients saw.</text>
 </svg>

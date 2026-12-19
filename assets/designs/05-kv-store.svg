@@ -48,6 +48,6 @@
 <text x="664" y="370" font-size="14" fill="#8B919B" text-anchor="middle">that a plain dict agrees with?</text>
 
 <text x="40" y="420" font-size="15" fill="#3DD6B5">Correct store: 50 of 50 runs pass.</text>
-<text x="40" y="446" font-size="15" fill="#FF5A4E">Reads from a leader's own copy: 29 runs fail. No dedupe: 7 fail. Each with a 3-operation proof.</text>
+<text x="40" y="446" font-size="15" fill="#FF5A4E">Reads from a leader's own copy: 29 runs fail. No dedupe: 9 fail. Each proof: at most 3 operations.</text>
 </g>
 </svg>

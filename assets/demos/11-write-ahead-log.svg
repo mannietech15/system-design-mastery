@@ -20,7 +20,7 @@
 <text class="l a11" x="24" y="274" fill="#ECE8E1"></text>
 <text class="l a12" x="24" y="292" fill="#ECE8E1">[3/3] 2,000 writes to 50 keys. Recovery time grows with the log, not the data:</text>
 <text class="l a13" x="24" y="310" fill="#ECE8E1">      before checkpoint: log 114,490 bytes, recovery replays 2,000 records</text>
-<text class="l a14" x="24" y="328" fill="#ECE8E1">      after checkpoint:  snapshot 1,090 bytes, recovery replays 0 records, 50 keys</text>
+<text class="l a14" x="24" y="328" fill="#ECE8E1">      after checkpoint:  snapshot 1,099 bytes, recovery replays 0 records, 50 keys</text>
 <text class="l a15" x="24" y="346" fill="#ECE8E1"></text>
 <text class="l a16" x="24" y="364" fill="#FFB224">RESULT: every acknowledged write survived the crashes; the half-written record was</text>
 <text class="l a17" x="24" y="382" fill="#FFB224">        cut off, damage mid-log stopped recovery instead of deleting data; and a</text>

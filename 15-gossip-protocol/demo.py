@@ -83,9 +83,9 @@ def main() -> None:
     print(f"        a round, and the rumour still spread with {LOSS:.0%} loss and {CRASHED:.0%} "
           "of nodes dead.")
     short, long = detection[TIMEOUTS[0]], detection[TIMEOUTS[1]]
-    print(f"        A short timeout noticed the crash sooner (+{short[0]} vs +{long[0]} rounds) "
-          "but wrongly")
-    print(f"        suspected {short[2]:,} healthy pairs, against {long[2]} with the longer one.")
+    print(f"        With a short timeout every node knew of the crash sooner (+{short[1]} vs "
+          f"+{long[1]} rounds),")
+    print(f"        but {short[2]:,} healthy pairs were wrongly suspected, against {long[2]:,}.")
 
 
 if __name__ == "__main__":

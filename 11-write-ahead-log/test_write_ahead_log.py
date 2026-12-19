@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 import write_ahead_log
-from write_ahead_log import CorruptLogError, KeyValueStore, WriteAheadLog
+from write_ahead_log import CorruptLogError, KeyValueStore, LogFailedError, WriteAheadLog
 
 
 class StoreTest(unittest.TestCase):
@@ -67,6 +67,47 @@ class StoreTest(unittest.TestCase):
         store = KeyValueStore(self.dir, sync=False)
         self.assertEqual((store.data, store.discarded_bytes), ({"a": "1"}, 2))
         store.close()
+
+    def test_zeros_after_a_power_cut_are_a_torn_write(self) -> None:
+        # Regression for #198: the file's new size reached the disk, its data didn't.
+        for zeros in (12, 64, 5000):
+            with self.subTest(zeros=zeros):
+                store = KeyValueStore(self.dir, sync=False)
+                store.set("a", "1")
+                store.close()
+                with open(self.wal, "ab") as file:
+                    file.write(bytes(zeros))
+                store = KeyValueStore(self.dir, sync=False)
+                self.assertEqual((store.data, store.discarded_bytes), ({"a": "1"}, zeros))
+                store.close()
+
+    def test_zeros_with_a_record_after_them_are_corruption(self) -> None:
+        store = KeyValueStore(self.dir, sync=False)
+        store.set("a", "1")
+        store.close()
+        record = self.wal.read_bytes()
+        self.wal.write_bytes(record + bytes(64) + record)
+        with self.assertRaises(CorruptLogError):
+            KeyValueStore(self.dir, sync=False)
+        self.assertEqual(self.wal.read_bytes(), record + bytes(64) + record)
+
+    def test_after_a_failed_fsync_the_store_refuses_writes_until_reopened(self) -> None:
+        # Regression for #196: the caller was told "k = new" failed, and later writes went on
+        # as normal, but the record was in the file and came back after a restart.
+        store = KeyValueStore(self.dir, sync=True)
+        store.set("k", "old")
+        with mock.patch.object(write_ahead_log.os, "fsync", side_effect=OSError("disk error")):
+            with self.assertRaises(OSError):
+                store.set("k", "new")
+        for write in (lambda: store.set("other", "x"), lambda: store.delete("k"),
+                      store.checkpoint):
+            with self.assertRaises(LogFailedError):
+                write()
+        self.assertEqual(store.data, {"k": "old"})
+        store = self.reopen(store)
+        self.assertIn(store.data, ({"k": "old"}, {"k": "new"}))  # its outcome was never known
+        store.set("other", "x")
+        self.assertEqual(self.reopen(store).data["other"], "x")
 
     def test_damage_in_the_middle_refuses_to_start_and_deletes_nothing(self) -> None:
         store = KeyValueStore(self.dir, sync=False)
@@ -126,6 +167,22 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(store.replayed, 0)
         self.assertEqual(store.data["k9"], "99")
         store.close()
+
+    def test_one_damaged_byte_anywhere_in_the_snapshot_is_refused(self) -> None:
+        # Regression for #197: the log is empty by now, so this is the only copy of the data.
+        store = KeyValueStore(self.dir, sync=False)
+        store.set("balance", "100")
+        store.checkpoint()
+        store.close()
+        snapshot = self.dir / "snapshot.json"
+        clean = snapshot.read_bytes()
+        for position in range(len(clean)):
+            with self.subTest(position=position):
+                raw = bytearray(clean)
+                raw[position] ^= 0x01
+                snapshot.write_bytes(bytes(raw))
+                with self.assertRaises(CorruptLogError):
+                    KeyValueStore(self.dir, sync=False)
 
     def test_checkpoint_makes_the_rename_durable_before_emptying_the_log(self) -> None:
         # The other order has a crash window with the old snapshot and an empty log: data loss.

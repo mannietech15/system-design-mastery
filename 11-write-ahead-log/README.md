@@ -20,32 +20,32 @@ Appending is cheap: it's a sequential write to the end of one file, with no seek
 
 **Torn writes.** A crash can land *in the middle* of appending a record, leaving half a record at the end of the file. So every record carries its **length** and a **checksum** (CRC32). On recovery, a record that's cut short or fails its checksum *at the very end* is a torn write. It was never fully written, so it was never acknowledged, and it's safe to cut off.
 
-**The length needs its own checksum.** Recovery trusts the length to find where each record ends. If one damaged bit makes a length in the *middle* of the log point past the end of the file, that record looks exactly like a torn write, and recovery would cut off every good record after it. So the length carries a second CRC32. A length that fails it is damage, not a crash: a crash cuts bytes off the end, it doesn't change bytes already written.
+**The length needs its own checksum.** Recovery trusts the length to find where each record ends. If one damaged bit makes a length in the *middle* of the log point past the end of the file, that record looks exactly like a torn write, and recovery would cut off every good record after it. So the length carries a second CRC32. A length that fails it is damage, not a crash: a crash cuts bytes off the end, it doesn't change bytes already written. There's one exception. After a power cut, the file can have its new size while the data never arrived, which leaves zeros at the end. So a bad record with nothing but zeros after it is also a torn write.
 
 **Corruption is different.** A bad record with valid records *after* it can't be a torn write, because a crash only damages the last thing being written. That means a bad disk, a bug, or something editing the file. The safe response is to **stop and ask a human**, not to "repair" the log by deleting everything after the damage.
 
-**Checkpoints.** The log grows forever, and recovery time grows with it. Periodically, write the whole current state to a **snapshot** file and start an empty log. Recovery then loads the snapshot and replays only the short log.
+**Checkpoints.** The log grows forever, and recovery time grows with it. Periodically, write the whole current state to a **snapshot** file and start an empty log. Recovery then loads the snapshot and replays only the short log. The snapshot has a checksum too: once the log is empty, it's the only copy of the data, so loading a damaged one silently would be the worst outcome.
 
 ## The code
 
 All in [write_ahead_log.py](write_ahead_log.py):
 
-- [`append`](write_ahead_log.py#L58-L66): `[length][crc32 of length][crc32 of json][json]`, then `flush` (Python's buffer to the OS), then `fsync` (the OS to the disk).
-- [`read_valid`](write_ahead_log.py#L72-L97): walks records until the first bad one, and reports *where* the damage is. Damage that reaches the end of the file is a torn write; anything else is corruption. It checks the length's checksum before trusting the length.
-- [`_recover`](write_ahead_log.py#L114-L129): raises `CorruptLogError` on mid-log damage, and cuts off a torn tail. The cut matters: otherwise new records would be appended *after* the junk and could never be read back.
-- [`set`](write_ahead_log.py#L137-L140): log, *then* apply. The comment explains why the other order loses acknowledged writes.
-- [`checkpoint`](write_ahead_log.py#L147-L163): writes the snapshot to a temporary file, fsyncs it, and swaps it in with `os.replace`, which is atomic. Then it fsyncs the *directory* ([`fsync_directory`](write_ahead_log.py#L36-L45)) before emptying the log: the rename must be on disk first, or a power cut could keep the empty log and lose the new snapshot. A crash between the swap and emptying the log leaves a new snapshot plus the old log. Replaying `set`/`delete` twice gives the same result, so that window is harmless. A test proves it.
+- [`append`](write_ahead_log.py#L68-L83): `[length][crc32 of length][crc32 of json][json]`, then `flush` (Python's buffer to the OS), then `fsync` (the OS to the disk). If any step fails, nobody knows what reached the disk, so [`check_usable`](write_ahead_log.py#L64-L66) refuses every later write until the store is reopened and recovery has read the file again.
+- [`read_valid`](write_ahead_log.py#L89-L117): walks records until the first bad one, and reports *where* the damage is. Damage that reaches the end of the file, or has only zeros after it, is a torn write; anything else is corruption. It checks the length's checksum before trusting the length.
+- [`_recover`](write_ahead_log.py#L134-L149): raises `CorruptLogError` on mid-log damage, and cuts off a torn tail. The cut matters: otherwise new records would be appended *after* the junk and could never be read back. [`_load_snapshot`](write_ahead_log.py#L151-L160) raises the same error if the snapshot's checksum doesn't match.
+- [`set`](write_ahead_log.py#L168-L171): log, *then* apply. The comment explains why the other order loses acknowledged writes.
+- [`checkpoint`](write_ahead_log.py#L178-L196): writes the snapshot to a temporary file, fsyncs it, and swaps it in with `os.replace`, which is atomic. Then it fsyncs the *directory* ([`fsync_directory`](write_ahead_log.py#L36-L45)) before emptying the log: the rename must be on disk first, or a power cut could keep the empty log and lose the new snapshot. A crash between the swap and emptying the log leaves a new snapshot plus the old log. Replaying `set`/`delete` twice gives the same result, so that window is harmless. A test proves it.
 
 ### Crashing it for real
 
-The demo simulates crashes. [`RealCrashTest`](test_write_ahead_log.py#L209-L245) does the real thing: it starts a separate writer process and kills it (`SIGKILL` on Linux and macOS, `TerminateProcess` on Windows) wherever it happens to be, 12 times. The writer announces each write before making it and prints `ok` after the store returns, so after each kill the test knows exactly which writes were acknowledged. Recovery must hold those writes, in order, and nothing else. One more write is allowed: it can reach the log just before its `ok` is printed.
+The demo simulates crashes. [`RealCrashTest`](test_write_ahead_log.py#L266-L302) does the real thing: it starts a separate writer process and kills it (`SIGKILL` on Linux and macOS, `TerminateProcess` on Windows) wherever it happens to be, 12 times. The writer announces each write before making it and prints `ok` after the store returns, so after each kill the test knows exactly which writes were acknowledged. Recovery must hold those writes, in order, and nothing else. One more write is allowed: it can reach the log just before its `ok` is printed.
 
 What it proves, and what it can't:
 
 - **It catches the classic bug.** Remove `flush()` from `append` and almost every kill loses acknowledged writes: they were still sitting in Python's buffer when the process died.
 - **A kill can't test `fsync`.** When a process dies, the operating system still holds every byte it was handed and writes it out later. Only losing power loses those bytes, so the writer skips `fsync` to run faster. Testing power loss takes a filesystem that can throw away unsynced writes on demand, which is beyond the standard library.
 - **Kills almost never leave a torn record,** because each append is a single `write` call. Torn records come from power loss, which is why the other tests damage bytes by hand.
-- **Random kills rarely hit a narrow window,** like the moment between swapping in a new snapshot and emptying the log. So [a separate test](test_write_ahead_log.py#L143-L153) crashes exactly there, every time.
+- **Random kills rarely hit a narrow window,** like the moment between swapping in a new snapshot and emptying the log. So [a separate test](test_write_ahead_log.py#L200-L210) crashes exactly there, every time.
 
 ## Run it
 
@@ -76,7 +76,7 @@ SIMULATION: real files in a temporary folder; crashes are simulated
 
 [3/3] 2,000 writes to 50 keys. Recovery time grows with the log, not the data:
       before checkpoint: log 114,490 bytes, recovery replays 2,000 records
-      after checkpoint:  snapshot 1,090 bytes, recovery replays 0 records, 50 keys
+      after checkpoint:  snapshot 1,099 bytes, recovery replays 0 records, 50 keys
 
 RESULT: every acknowledged write survived the crashes; the half-written record was
         cut off, damage mid-log stopped recovery instead of deleting data; and a
@@ -111,9 +111,9 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
    <!-- predict: WRITES, KEYS = 2_000, 50  # => WRITES, KEYS = 2_000, 2_000  # -->
    ```text
    before checkpoint: log 117,780 bytes, recovery replays 2,000 records
-   after checkpoint:  snapshot 45,780 bytes, recovery replays 0 records, 2,000 keys
+   after checkpoint:  snapshot 45,789 bytes, recovery replays 0 records, 2,000 keys
    ```
-   The snapshot grows from 1,090 bytes to 45,780, because a snapshot holds the *data* and there are now 2,000 keys. The log barely changed: it holds the *history*, 2,000 writes either way. Checkpoints win biggest when the same keys are written over and over (counters, balances, sessions). Recovery still replays 0 records, but now it has to load a bigger snapshot.
+   The snapshot grows from 1,099 bytes to 45,789, because a snapshot holds the *data* and there are now 2,000 keys. The log barely changed: it holds the *history*, 2,000 writes either way. Checkpoints win biggest when the same keys are written over and over (counters, balances, sessions). Recovery still replays 0 records, but now it has to load a bigger snapshot.
    </details>
 
 ## Trade-offs
@@ -127,8 +127,9 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
 - **Group commit.** fsync is slow, roughly one disk flush each. Batching writes that arrive close together into a single fsync, and acknowledging all of them after it, keeps full durability with far higher throughput. The demo's part 3 turns fsync off entirely just to run quickly.
 - **Checkpoint frequency** trades write work (rewriting the snapshot) against recovery time (log length). Real databases checkpoint incrementally instead of rewriting everything at once.
 - **Renames aren't fully durable until the directory is synced.** A file's name lives in its directory. On Linux, fsync on the file "does not necessarily ensure that the entry in the directory containing the file has also reached disk"; that needs an fsync on the directory too. The store does this after creating the log and after every checkpoint's rename. Python can't open a directory on Windows, so there the step is skipped.
+- **A failed fsync is not something to retry.** On some systems the OS forgets the data that failed to reach the disk, so a second fsync can report success for data that is gone. PostgreSQL crashes on purpose when flushing a data file fails, and recovers from its log. This store stops accepting writes.
 - **The log is also a replication stream.** Ship the same records to a replica and let it replay them, and you have a copy that follows the primary. Many databases replicate this way.
-- **What this chapter leaves out:** transactions (several changes committed together), log segments (many smaller files instead of one), and checksums on the snapshot itself.
+- **What this chapter leaves out:** transactions (several changes committed together), log segments (many smaller files instead of one), and torn records that mix real bytes with zeros. etcd checks each disk sector of the last record for that.
 
 ## How it's done in production
 
@@ -169,4 +170,6 @@ Build these yourself in the chapter's code, then run `python challenges.py`. Its
 - SQLite, [Write-Ahead Logging](https://www.sqlite.org/wal.html): WAL mode and checkpoints.
 - Chang et al., [Bigtable](https://static.googleusercontent.com/media/research.google.com/en//archive/bigtable-osdi06.pdf) (OSDI 2006), §5.3: the commit log, recovery, and group commit.
 - Linux man page, [fsync(2)](https://man7.org/linux/man-pages/man2/fsync.2.html): why syncing a file doesn't sync its directory entry.
+- PostgreSQL, [`data_sync_retry`](https://www.postgresql.org/docs/current/runtime-config-error-handling.html#GUC-DATA-SYNC-RETRY): why a failed flush can't simply be retried.
+- etcd, [decoder.go](https://github.com/etcd-io/etcd/blob/main/server/storage/wal/decoder.go): how a production log tells a torn write from damage (`isTornEntry`).
 - Python docs, [`os.fsync`](https://docs.python.org/3/library/os.html#os.fsync) and [`os.replace`](https://docs.python.org/3/library/os.html#os.replace).

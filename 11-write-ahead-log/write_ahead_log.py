@@ -46,7 +46,12 @@ def fsync_directory(directory: Path) -> None:
 
 
 class CorruptLogError(RuntimeError):
-    """Damage in the middle of the log. Not a torn write: refuse to guess, ask a human."""
+    """Damage in the middle of the log, or in the snapshot. Not a torn write: refuse to guess,
+    ask a human."""
+
+
+class LogFailedError(RuntimeError):
+    """An earlier append failed, so nobody knows what is on the disk. Reopen the store."""
 
 
 class WriteAheadLog:
@@ -54,16 +59,28 @@ class WriteAheadLog:
         self.path = path
         self.sync = sync
         self._file = open(path, "ab")  # append-only: we never rewrite old bytes
+        self._append_failed = False
+
+    def check_usable(self) -> None:
+        if self._append_failed:
+            raise LogFailedError(f"{self.path}: an earlier write failed; reopen the store")
 
     def append(self, record: dict[str, str]) -> None:
+        self.check_usable()
         # sort_keys + fixed separators: the same record always encodes to the same bytes.
         payload = json.dumps(record, sort_keys=True, separators=(",", ":")).encode("utf-8")
         length = len(payload)
         header = HEADER.pack(length, zlib.crc32(LENGTH.pack(length)), zlib.crc32(payload))
+        # Assume failure until the disk confirms. If a step below raises, the record may be on
+        # disk, half on disk or missing. Writing more after it could bury half a record, and a
+        # second fsync can report success for data the OS has already dropped. Only recovery,
+        # which reads the file again, can tell what survived.
+        self._append_failed = True
         self._file.write(header + payload)
         self._file.flush()  # Python's buffer -> the OS
         if self.sync:
             os.fsync(self._file.fileno())  # the OS -> the disk. Only now is it durable.
+        self._append_failed = False
 
     def close(self) -> None:
         self._file.close()
@@ -84,9 +101,12 @@ class WriteAheadLog:
             length, length_check, checksum = HEADER.unpack_from(data, offset)
             if zlib.crc32(LENGTH.pack(length)) != length_check:
                 # A damaged length would send us to the wrong place, maybe past the end of the
-                # file, where it would look exactly like a torn write. A crash cuts bytes off;
-                # it doesn't change them. So this is corruption unless nothing follows it.
-                return records, offset, offset + HEADER.size == len(data)
+                # file, where it would look exactly like a torn write. A crash can cut bytes
+                # off, or leave zeros where data never arrived (the file's new size reached the
+                # disk first). It doesn't change bytes already written. So this is corruption
+                # unless nothing, or nothing but zeros, follows.
+                nothing_follows = offset + HEADER.size == len(data)
+                return records, offset, nothing_follows or not any(data[offset:])
             end = offset + HEADER.size + length
             if end > len(data):
                 return records, offset, True  # torn in the middle of the payload
@@ -113,7 +133,7 @@ class KeyValueStore:
 
     def _recover(self) -> None:
         if self.snapshot_path.exists():
-            self.data = json.loads(self.snapshot_path.read_text(encoding="utf-8"))
+            self.data = self._load_snapshot()
         records, valid_bytes, damage_at_tail = WriteAheadLog.read_valid(self.wal_path)
         if not damage_at_tail:
             raise CorruptLogError(f"{self.wal_path}: bad record at byte {valid_bytes} with more "
@@ -127,6 +147,17 @@ class KeyValueStore:
         for record in records:
             self._apply(record)
         self.replayed = len(records)
+
+    def _load_snapshot(self) -> dict[str, str]:
+        raw = self.snapshot_path.read_bytes()
+        if raw.startswith(b"{"):
+            return json.loads(raw)  # saved before snapshots had a checksum: nothing to check
+        checksum, _, body = raw.partition(b"\n")
+        if checksum != b"%08x" % zlib.crc32(body):
+            # The log was emptied after this snapshot, so there is no second copy to fall back on.
+            raise CorruptLogError(f"{self.snapshot_path}: checksum doesn't match; refusing to "
+                                  "load a damaged snapshot")
+        return json.loads(body)
 
     def _apply(self, record: dict[str, str]) -> None:
         if record["op"] == "set":
@@ -146,9 +177,11 @@ class KeyValueStore:
 
     def checkpoint(self) -> None:
         """Write the whole state to a snapshot, then start an empty log."""
+        self._wal.check_usable()
         temporary = self.snapshot_path.with_suffix(".tmp")
-        with open(temporary, "w", encoding="utf-8") as snapshot:
-            json.dump(self.data, snapshot, sort_keys=True)
+        body = json.dumps(self.data, sort_keys=True).encode("utf-8")
+        with open(temporary, "wb") as snapshot:
+            snapshot.write(b"%08x\n" % zlib.crc32(body) + body)  # line 1: checksum of the rest
             snapshot.flush()
             if self.sync:
                 os.fsync(snapshot.fileno())

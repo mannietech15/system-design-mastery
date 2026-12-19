@@ -28,9 +28,9 @@ A cluster of 5,000 nodes needs every node to know a few things: which nodes are 
 All in [gossip.py](gossip.py):
 
 - [`Node.merge`](gossip.py#L36-L44): higher version wins, and a tie goes to the larger value; a rising heartbeat records when that peer was last heard from.
-- [`tick`](gossip.py#L81-L94): every live node bumps its heartbeat, then gossips with random peers. All exchanges in a round use the views **as they were at the start of the round**, so news can't hop several times within one round. An earlier draft of this chapter forgot that and made gossip look faster than it really is.
-- [`_random_peers`](gossip.py#L96-L100): picks peers by index without building a list of everyone else, which would cost size × size per round. That's what made the 10,000-node run go from minutes to seconds.
-- [`suspects`](gossip.py#L114-L121): the timeout rule.
+- [`tick`](gossip.py#L82-L95): every live node bumps its heartbeat, then gossips with random peers. If a request is lost, the peer doesn't know to reply ([`_exchange`](gossip.py#L71-L80)). All exchanges in a round use the views **as they were at the start of the round**, so news can't hop several times within one round. An earlier draft of this chapter forgot that and made gossip look faster than it really is.
+- [`_random_peers`](gossip.py#L97-L101): picks peers by index without building a list of everyone else, which would cost size × size per round. That's what made the 10,000-node run go from minutes to seconds.
+- [`suspects`](gossip.py#L115-L122): the timeout rule.
 
 ## Run it
 
@@ -57,28 +57,28 @@ SIMULATION: nodes in one process, messages are dict copies, time is in rounds
         10,000                      11         13.3               22.0
 
 [2/3] 1,000 nodes again, but 30% of messages are lost and 20% of nodes have crashed
-      rounds until every live node knows: 14 (vs 10 with no failures)
+      rounds until every live node knows: 19 (vs 10 with no failures)
 
 [3/3] Failure detection: node 7 of 50 crashes at round 20. Each node suspects a peer
       whose heartbeat counter hasn't risen for more than `timeout` rounds.
       With 20% message loss, how many (observer, healthy peer) pairs were ever
       wrongly suspected? 2,450 pairs are possible.
         timeout  first to notice  all noticed  wrong pairs
-              2        +1 rounds    +8 rounds        2,447
-              6        +7 rounds   +13 rounds           72
+              2        +1 rounds    +9 rounds        2,447
+              6        +1 rounds   +14 rounds          270
 
 RESULT: 10,000 nodes learned an update in 11 rounds, each node sending 2 messages
         a round, and the rumour still spread with 30% loss and 20% of nodes dead.
-        A short timeout noticed the crash sooner (+1 vs +7 rounds) but wrongly
-        suspected 2,447 healthy pairs, against 72 with the longer one.
+        With a short timeout every node knew of the crash sooner (+9 vs +14 rounds),
+        but 2,447 healthy pairs were wrongly suspected, against 270.
 ```
 <!-- demo-output:end -->
 
 What to notice:
 
 - **Logarithmic growth.** Going from 10 to 10,000 nodes (1,000x) took the rounds from 3 to 11, close to log₂ of the cluster size, while each node sent 2 messages per round regardless of size.
-- **Robustness.** With 30% of messages lost *and* 200 of the 1,000 nodes dead, the update still reached every live node in 14 rounds instead of 10. There was no retry logic and no failover code: randomness routes around failure by itself.
-- **The detection trade-off.** A 2-round timeout noticed the crash one round later, but under 20% message loss it wrongly suspected healthy peers in almost every possible pair (2,447 of 2,450). A 6-round timeout took 7 rounds to notice but raised 72 false suspicions. The diagram above shows the slow tail too: 12 of 16 after round 2, then 15, then 16.
+- **Robustness.** With 30% of messages lost *and* 200 of the 1,000 nodes dead, the update still reached every live node in 19 rounds instead of 10. There was no retry logic and no failover code: randomness routes around failure by itself.
+- **The detection trade-off.** With a 2-round timeout, every node knew of the crash within 9 rounds, but under 20% message loss almost every possible pair was wrongly suspected at some point (2,447 of 2,450). A 6-round timeout took 14 rounds and wrongly suspected 270. Look at its "first to notice" too: how can anyone notice a crash after 1 round with a 6-round timeout? By luck. One node had last heard fresh news of node 7 six rounds before the crash, so its timer was about to run out anyway. Had node 7 stayed healthy, that would have been one more false alarm. The diagram above shows the slow tail too: 12 of 16 after round 2, then 15, then 16.
 
 ## Predict, then run
 
@@ -92,7 +92,7 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
    10,000                       8         13.3               32.0
    RESULT: 10,000 nodes learned an update in 8 rounds, each node sending 4 messages
    ```
-   Neither. 10,000 nodes now take 8 rounds instead of 11, not 5 or 6, and each node sends 32 messages in all instead of 22, not 44. Doubling the per-round cost bought about a quarter fewer rounds: spreading is already logarithmic, so extra fanout mostly sends rumours to nodes that already know. It did help detection: with 2 heartbeat partners a round, the 6-round timeout made 0 false accusations instead of 72.
+   Neither. 10,000 nodes now take 8 rounds instead of 11, not 5 or 6, and each node sends 32 messages in all instead of 22, not 44. Doubling the per-round cost bought about a quarter fewer rounds: spreading is already logarithmic, so extra fanout mostly sends rumours to nodes that already know. It did help detection: with 2 heartbeat partners a round, the 6-round timeout made 0 false accusations instead of 270.
    </details>
 
 2. **`LOSS, CRASHED = 0.7, 0.2`**: 70% of messages lost. Does the rumour still reach every live node?
@@ -100,9 +100,9 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
 
    <!-- predict: LOSS, CRASHED = 0.3, 0.2 => LOSS, CRASHED = 0.7, 0.2 -->
    ```text
-   rounds until every live node knows: 27 (vs 10 with no failures)
+   rounds until every live node knows: 54 (vs 10 with no failures)
    ```
-   Yes, in 27 rounds instead of 10. Gossip has no single path that can break: every round, every node that knows tries again with a new random peer, so loss slows it down but doesn't stop it. That's why systems use gossip for membership and cluster state, where "eventually, despite failures" matters more than "right now".
+   Yes, in 54 rounds instead of 10. A reply is only sent if the request arrived, so at this loss rate fewer than 1 exchange in 10 works in both directions. Gossip has no single path that can break: every round, every node that knows tries again with a new random peer, so loss slows it down but doesn't stop it. That's why systems use gossip for membership and cluster state, where "eventually, despite failures" matters more than "right now".
    </details>
 
 3. **`TIMEOUTS = (2, 12)`**: compare the 2-round timeout with a 12-round one.
@@ -110,9 +110,9 @@ Change one line in [demo.py](demo.py), write down what you expect, then run it. 
 
    <!-- predict: TIMEOUTS = (2, 6) => TIMEOUTS = (2, 12) -->
    ```text
-   12       +13 rounds   +19 rounds            0
+   12       +13 rounds   +20 rounds            0
    ```
-   No false alarms, but the first node notices the crash only after 13 rounds and the last after 19, against +7 and +13 with a timeout of 6. That is the trade-off every failure detector makes: a longer timeout buys fewer wrong suspicions with a slower reaction to real deaths.
+   No false alarms, but the first node notices the crash only after 13 rounds and the last after 20, against 14 with a timeout of 6. That is the trade-off every failure detector makes: a longer timeout buys fewer wrong suspicions with a slower reaction to real deaths.
    </details>
 
 ## Trade-offs

@@ -41,11 +41,16 @@ def run_chaos(seed: int, local_reads: bool = False, dedupe: bool = True, shards:
         store.tick()
     for group in store.groups.values():  # calm: every node back, network whole again
         group.heal()
-        for node in group.nodes:
-            node.alive = True
+        _restart_crashed(group)
     while store.pending:  # every request now either gets its answer or gives up
         store.tick()
     return report
+
+
+def _restart_crashed(group: RaftCluster) -> None:
+    for node in group.nodes:
+        if not node.alive:
+            group.restart(node.id)  # with its log, term and vote: Raft keeps them on disk
 
 
 def _fault(group: RaftCluster, rng: random.Random, report: ChaosReport) -> None:
@@ -55,8 +60,7 @@ def _fault(group: RaftCluster, rng: random.Random, report: ChaosReport) -> None:
         report.crashes += node.alive
         node.alive = False
     elif action == "restart":
-        for node in group.nodes:
-            node.alive = True  # it comes back with its log, term and vote: Raft keeps them on disk
+        _restart_crashed(group)
     elif action == "partition":
         group.partition({rng.randrange(len(group.nodes))})  # cut one node off from the rest
         report.partitions += 1

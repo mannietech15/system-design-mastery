@@ -158,9 +158,15 @@ class PaymentService:
         paid = {self.order_of[p] for p in self.order_of
                 if any(e.kind == "Succeeded" for e in self.ledger.read(p))}
         kept: set[str] = set()
-        problems: dict[str, list[Charge]] = {"charged twice": [], "charged, marked failed": []}
+        problems: dict[str, list[Charge]] = {"charged twice": [], "charged, marked failed": [],
+                                             "charged, still pending": []}
         for charge in self.provider.charges:
             if charge.id in self.provider.refunded:
+                continue
+            if self.status(charge.payment) == "Requested":
+                # A worker died before recording this charge, and its job will come back. Not
+                # an extra charge yet: look again once the payment has settled.
+                problems["charged, still pending"].append(charge)
                 continue
             if charge.order not in paid:
                 problems["charged, marked failed"].append(charge)
@@ -180,6 +186,10 @@ class PaymentService:
         stream = self.refund_stream(charge)
         if self.ledger.read(stream):
             return  # refunded and recorded already
+        if self.status(charge.payment) == "Requested":
+            # The job's retry would get this same charge back from the provider and record
+            # Succeeded, for money the customer no longer paid.
+            raise ValueError(f"payment {charge.payment} is still pending: settle it first")
         self.provider.refund(charge)  # before recording: a crash here is safe to retry
         try:
             self.ledger.append(stream, "Refunded", charge.amount, expected_version=0)
