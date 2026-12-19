@@ -152,6 +152,20 @@ class LSMTreeTest(unittest.TestCase):
                          [f"row {key}" for key in range(500)])
         self.assertEqual(tree.get(500, "none"), "none")
 
+    def test_int_and_float_spellings_of_a_key_find_each_other(self) -> None:
+        for seed in range(5):
+            rng = random.Random(seed)
+            model, tree = {}, lsm(memtable_size=rng.randint(1, 8))
+            for step in range(200):
+                number = rng.randrange(40)
+                key = rng.choice((number, float(number), number == 1 or number))
+                tree.put(key, step)
+                model[key] = step
+            for number in range(45):
+                for probe in (number, float(number)):
+                    self.assertEqual(tree.get(probe, "none"), model.get(probe, "none"), probe)
+        self.assertEqual(tree.get(1.5, "none"), "none")  # a real fraction is a different key
+
     def test_it_always_agrees_with_a_dict_and_a_btree(self) -> None:
         for seed in range(10):
             rng = random.Random(seed)

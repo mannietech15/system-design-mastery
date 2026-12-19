@@ -160,6 +160,14 @@ class BTree:
                 self.pool.read(leaf)
 
 
+def _filter_key(key: Any) -> str:
+    """The text a Bloom filter stores for a key. Equal keys must give the same text, or the
+    filter says "definitely not here" about a key that is: 5, 5.0 and True are one dict key."""
+    if isinstance(key, bool) or (isinstance(key, float) and key.is_integer()):
+        key = int(key)
+    return repr(key)
+
+
 class _Run:
     """One sorted file. Never edited, so it's written once, front to back, in full pages."""
 
@@ -170,7 +178,7 @@ class _Run:
         if false_positive_rate is not None:
             self.bloom = BloomFilter.for_capacity(len(entries), false_positive_rate)
             for key in self.keys:
-                self.bloom.add(repr(key))
+                self.bloom.add(_filter_key(key))
 
 
 class LSMTree:
@@ -219,7 +227,7 @@ class LSMTree:
             return self.memtable[key]
         for level in self.levels:
             for run in reversed(level):  # newest first, so the first match is the current value
-                if run.bloom is not None and repr(key) not in run.bloom:
+                if run.bloom is not None and _filter_key(key) not in run.bloom:
                     continue  # "definitely not here": skip this file without touching the disk
                 at = bisect_left(run.keys, key)
                 # SIMPLIFICATION: each file's first-key-per-page list is in memory, so finding
