@@ -20,6 +20,7 @@ Terms used below:
 
 from __future__ import annotations
 
+import math
 import random
 import time
 from dataclasses import dataclass
@@ -36,9 +37,13 @@ def backoff_delays(attempts: int, base: float, cap: float, jitter: bool,
     With jitter, each wait is a random point between 0 and that ceiling ("full jitter"), so
     clients that failed at the same moment come back at different moments.
     """
-    # `not ...` forms so NaN fails too: nan <= 0 and cap < nan are both False.
-    if not attempts >= 0 or not base > 0 or not cap >= base:
-        raise ValueError("need attempts >= 0, base > 0 and cap >= base")
+    # bool subclasses int, so reject it explicitly; require finite base and cap.
+    if not isinstance(attempts, int) or isinstance(attempts, bool) or attempts < 0:
+        raise ValueError(f"attempts must be a whole number >= 0, got {attempts!r}")
+    if isinstance(base, bool) or not math.isfinite(base) or base <= 0:
+        raise ValueError(f"base must be a finite number > 0, got {base!r}")
+    if isinstance(cap, bool) or not math.isfinite(cap) or cap < base:
+        raise ValueError(f"cap must be a finite number >= base ({base!r}), got {cap!r}")
     delays = []
     # Grow the ceiling incrementally and stop at cap; computing `base * 2 ** attempt`
     # overflows float conversion once `2 ** attempt` exceeds float range (> 1,023).
@@ -63,9 +68,9 @@ class _Entry:
 
 class IdempotencyStore:
     def __init__(self, ttl_seconds: float, clock: Clock = time.monotonic) -> None:
-        # `not ttl_seconds > 0` so NaN fails too: a nan TTL would mean keys never expire.
-        if not ttl_seconds > 0:
-            raise ValueError(f"ttl_seconds must be > 0, got {ttl_seconds}")
+        # Reject bool, NaN, and infinity: a non-finite TTL means keys never expire.
+        if isinstance(ttl_seconds, bool) or not math.isfinite(ttl_seconds) or ttl_seconds <= 0:
+            raise ValueError(f"ttl_seconds must be a finite number > 0, got {ttl_seconds!r}")
         self.ttl_seconds = ttl_seconds
         self._clock = clock
         self._entries: dict[str, _Entry] = {}

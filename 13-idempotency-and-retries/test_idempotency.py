@@ -34,11 +34,19 @@ class BackoffTest(unittest.TestCase):
         self.assertGreater(len(first_retries), 50)
 
     def test_bad_arguments_raise(self) -> None:
-        nan = float("nan")
-        for args in ((-1, 0.1, 1.0), (3, 0, 1.0), (3, 1.0, 0.5),
-                     (3, nan, 1.0), (3, 1.0, nan)):
-            with self.assertRaises(ValueError):
-                backoff_delays(*args, jitter=False, rng=random.Random(1))
+        nan, inf = float("nan"), float("inf")
+        for args in ((-1, 0.1, 1.0), (2.5, 1.0, 10.0), (True, 1.0, 10.0), (False, 1.0, 10.0),
+                     (3, 0, 1.0), (3, nan, 1.0), (3, inf, inf), (3, True, 2.0),
+                     (3, 1.0, 0.5), (3, 1.0, nan), (1100, 1.0, inf), (3, 1.0, True)):
+            with self.subTest(args=args):
+                with self.assertRaises(ValueError):
+                    backoff_delays(*args, jitter=False, rng=random.Random(1))  # type: ignore
+
+    def test_zero_attempts_and_large_finite_cap_work(self) -> None:
+        self.assertEqual(backoff_delays(0, 1.0, 10.0, False, random.Random(1)), [])
+        delays = backoff_delays(1100, 1.0, 1e300, False, random.Random(1))
+        self.assertEqual(len(delays), 1100)
+        self.assertEqual(delays[-1], 1e300)
 
     def test_long_schedule_caps_without_overflow(self) -> None:
         jittered = backoff_delays(2000, 0.1, 10, True, random.Random(1))
@@ -133,10 +141,10 @@ class IdempotencyStoreTest(unittest.TestCase):
     def test_empty_key_and_bad_ttl_raise(self) -> None:
         with self.assertRaises(ValueError):
             self.store.handle("", {}, self.charge)
-        with self.assertRaises(ValueError):
-            IdempotencyStore(ttl_seconds=0)
-        with self.assertRaises(ValueError):
-            IdempotencyStore(ttl_seconds=float("nan"))  # nan <= 0 is False: must still raise
+        for bad_ttl in (0, -1, float("nan"), float("inf"), float("-inf"), True, False):
+            with self.subTest(ttl_seconds=bad_ttl):
+                with self.assertRaises(ValueError):
+                    IdempotencyStore(ttl_seconds=bad_ttl)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":
