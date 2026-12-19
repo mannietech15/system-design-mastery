@@ -3,15 +3,18 @@
 SIMULATION: five nodes in one process, a network that is a lookup table, and time in 10 ms
 ticks. Crashes and partitions are scheduled by seeded random generators, so the output is the
 same on every run.
+Pass --seed N to see a different run, such as `python demo.py --seed 7`.
 """
 
 from __future__ import annotations
 
+import argparse
 import random
 
 from raft import RaftCluster, safety_violations
 
 RUNS, STEPS = 200, 600
+SEED = 0  # the run shown in the README; --seed N adds N to every seed below
 
 
 def settle(cluster: RaftCluster, ticks: int = 20) -> None:
@@ -55,11 +58,11 @@ def chaos(seed: int, check_log_on_vote: bool) -> tuple[int, int]:
     return safety_violations(cluster), max(len(a) for a in cluster.applied.values())
 
 
-def main() -> None:
+def main(seed: int = SEED) -> None:
     print("SIMULATION: 5 nodes in one process, 10 ms ticks, seeded crashes and partitions")
     print()
 
-    cluster = RaftCluster(5, random.Random(4))
+    cluster = RaftCluster(5, random.Random(4 + seed))
     leader = leader_of(cluster)
     for command in ("set x=1", "set x=2", "set y=7"):
         cluster.propose(leader, command)
@@ -114,7 +117,7 @@ def main() -> None:
     results = {}
     for label, check in (("Raft: candidate's log must be current", True),
                          ("ignore the logs when voting", False)):
-        outcomes = [chaos(seed, check) for seed in range(RUNS)]
+        outcomes = [chaos(run_seed, check) for run_seed in range(seed, seed + RUNS)]
         results[check] = sum(1 for violations, _ in outcomes if violations)
         print(f"      {label:<40}{results[check]:>14}")
     print()
@@ -126,4 +129,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Raft replication, crashes and chaos runs.")
+    parser.add_argument("--seed", type=int, default=SEED,
+                        help=f"number added to every seed and chaos run (default {SEED})")
+    main(parser.parse_args().seed)

@@ -12,14 +12,15 @@ Terms used below:
     locality - a history is linearizable if and only if each key's history is. So the checker
                checks one key at a time, which keeps every search small.
 
-The search: try each operation that is allowed to go next, recurse, and back up on a
-contradiction. Remembering (operations done, current value) states that already failed keeps
-it fast. Knossos (Jepsen's checker) and Porcupine answer the same question for real
+The search: try one allowed operation at a time. A stack saves the alternatives to try if we
+hit a contradiction. We skip states (operations done, current value) that already failed.
+Knossos (Jepsen's checker) and Porcupine answer the same question for real
 databases, with faster searches.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 
@@ -49,27 +50,33 @@ def linearizable(ops: list[Op]) -> bool:
     must_finish = sum(1 << i for i, op in enumerate(ops) if op.returned is not None)
     failed: set[tuple[int, str | None]] = set()
 
-    def search(done: int, value: str | None) -> bool:
-        if done & must_finish == must_finish:
-            return True  # every answered op is placed; pending writes may simply never happen
-        if (done, value) in failed:
-            return False
-        left = [i for i in range(len(ops)) if not done >> i & 1]
+    def choices(done: int, value: str | None) -> Iterator[tuple[int, str | None]]:
         # Nothing may go before an op that had already returned when it was invoked.
-        first_return = min((ops[i].returned for i in left if ops[i].returned is not None),
-                           default=None)
-        for i in left:
-            op = ops[i]
-            if first_return is not None and op.invoked > first_return:
+        first_return = min(op.returned for i, op in enumerate(ops)
+                           if op.returned is not None and not done >> i & 1)
+        for i, op in enumerate(ops):
+            if done >> i & 1 or op.invoked > first_return:
                 continue
             if op.kind == "get" and op.value != value:
                 continue  # this read can't go here: the dict would have answered differently
-            if search(done | 1 << i, apply(op, value)):
-                return True
-        failed.add((done, value))
-        return False
+            yield done | 1 << i, apply(op, value)
 
-    return search(0, None)
+    # Each generator pauses at yield. When we back up, it resumes with the next candidate
+    # without keeping a list of all remaining operations at every depth.
+    stack = [(0, None, choices(0, None))]
+    while stack:
+        done, value, remaining = stack[-1]
+        if done & must_finish == must_finish:
+            return True  # every answered op is placed; pending writes may simply never happen
+        for next_done, next_value in remaining:
+            if (next_done, next_value) in failed:
+                continue
+            stack.append((next_done, next_value, choices(next_done, next_value)))
+            break
+        else:  # every choice from here led to a contradiction
+            failed.add((done, value))
+            stack.pop()
+    return False
 
 
 def failing_keys(history: list[Op]) -> list[str]:

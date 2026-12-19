@@ -146,6 +146,58 @@ class IdempotencyStoreTest(unittest.TestCase):
         self.store.handle("k", {}, self.charge)  # forgotten: runs again
         self.assertEqual(self.calls, 2)
 
+    def test_cleanup_work_does_not_grow_with_the_number_of_stored_keys(self) -> None:
+        checks = []
+        for stored in (100, 1_000):
+            store = IdempotencyStore(ttl_seconds=100, clock=self.clock)
+            for number in range(stored):
+                store.handle(f"k{number}", {}, self.charge)
+            before = store.expiry_checks
+            store.handle("new", {}, self.charge)  # nothing has expired yet
+            checks.append(store.expiry_checks - before)
+        self.assertEqual(checks, [1, 1])
+
+    def test_cleanup_only_looks_at_keys_that_expired_plus_one(self) -> None:
+        for number in range(50):
+            self.clock.now = number
+            self.store.handle(f"k{number}", {}, self.charge)
+        self.clock.now = 109  # keys started at 0..9 are at least 100 s old
+        before = self.store.expiry_checks
+        self.store.handle("new", {}, self.charge)
+        self.assertEqual(self.store.expiry_checks - before, 10 + 1)
+        self.assertEqual(len(self.store), 40 + 1)
+
+    def test_a_key_still_being_processed_is_kept_and_does_not_block_cleanup(self) -> None:
+        self.store.handle("done", {}, self.charge)  # started at 0, finished
+        seen = {}
+
+        def slow() -> str:
+            self.clock.now = 500  # far past the TTL while this key is unfinished
+            self.store.handle("other", {}, self.charge)
+            seen["done_forgotten"] = "done" not in self.store._entries
+            with self.assertRaises(IdempotencyConflict):
+                self.store.handle("slow", {}, self.charge)  # still claimed
+            return "ok"
+
+        self.clock.now = 1
+        self.store.handle("slow", {}, slow)
+        self.assertTrue(seen["done_forgotten"])
+        self.assertTrue(self.store._entries["slow"].done)  # kept, then finished normally
+
+    def test_a_slow_request_expires_by_its_start_time_not_its_finish_time(self) -> None:
+        def slow() -> str:
+            self.clock.now = 10
+            self.store.handle("fast", {}, self.charge)  # starts and finishes at 10
+            return "slow-result"
+
+        self.store.handle("slow", {}, slow)  # started at 0, finished after "fast"
+        self.clock.now = 100  # "slow" is 100 s old, "fast" only 90
+        self.store.handle("probe", {}, self.charge)
+        self.assertEqual(sorted(self.store._entries), ["fast", "probe"])
+        self.clock.now = 110
+        self.store.handle("probe", {}, self.charge)
+        self.assertEqual(sorted(self.store._entries), ["probe"])
+
     def test_an_interrupted_operation_releases_its_key(self) -> None:
         # Regression test: only Exception released the key, so an interrupt (a BaseException)
         # left it "in progress" forever, and _expire_old never removes unfinished entries.

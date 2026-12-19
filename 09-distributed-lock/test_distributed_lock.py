@@ -110,6 +110,19 @@ class LockServiceTest(unittest.TestCase):
 
 
 class FencedStorageTest(unittest.TestCase):
+    def test_invalid_tokens_and_ttls_are_rejected(self) -> None:
+        locks = LockService(lambda: 0.0)
+        lease = locks.acquire("x", "a", 1)
+        for ttl in (float("inf"), float("nan"), 0):
+            with self.subTest(ttl=ttl):
+                with self.assertRaises(ValueError):
+                    locks.acquire("y", "a", ttl)
+                with self.assertRaises(ValueError):
+                    locks.renew(lease, ttl)
+        for token in (float("nan"), float("inf"), 1.5, True, -1):
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                FencedStorage().write("f", "x", token)
+
     def test_older_tokens_are_rejected_after_a_newer_write(self) -> None:
         storage = FencedStorage()
         self.assertTrue(storage.write("f", "new", token=34))

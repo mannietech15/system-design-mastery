@@ -30,12 +30,12 @@ Even when you find the matches, you have a second problem: there may be a thousa
 
 All in [search.py](search.py):
 
-- [`tokenize`](search.py#L35-L36): lowercase, split on anything that isn't a letter or digit, drop stop words.
-- [`InvertedIndex.add`](search.py#L48-L59): count each word once per document and append the ID to its postings list. IDs arrive in increasing order, so the lists stay sorted for free ([line 58](search.py#L58)).
-- [`search_all`](search.py#L61-L85): sort the lists by length and start from the shortest ([line 69](search.py#L69)), then merge-walk each next list, or switch to binary search when it is more than 8 times longer ([line 71](search.py#L71)).
-- [`_probe`](search.py#L87-L98): the binary-search intersection. It counts the steps a binary search takes, so the demo can report a fair "postings checked".
-- [`bm25`](search.py#L100-L117): idf on [line 110](search.py#L110), saturating and length-normalized tf on [line 115](search.py#L115).
-- [`complete`](search.py#L119-L130): two `bisect` calls find the block of words that start with the prefix.
+- [`tokenize`](search.py#L41-L42): normalize Unicode, case fold, split on nonletters and nondigits, and drop stop words. Accents are preserved; Chinese and Japanese word segmentation is outside this example.
+- [`InvertedIndex.add`](search.py#L54-L65): count each word once per document and append the ID to its postings list. IDs arrive in increasing order, so the lists stay sorted for free ([line 58](search.py#L64)).
+- [`search_all`](search.py#L67-L91): sort the lists by length and start from the shortest ([line 69](search.py#L75)), then merge-walk each next list, or switch to binary search when it is more than 8 times longer ([line 71](search.py#L77)).
+- [`_probe`](search.py#L93-L104): the binary-search intersection. It counts the steps a binary search takes, so the demo can report a fair "postings checked".
+- [`bm25`](search.py#L106-L123): idf on [line 110](search.py#L116), saturating and length-normalized tf on [line 115](search.py#L121).
+- [`complete`](search.py#L125-L135): two `bisect` calls find the block of words that start with the prefix.
 
 ## Run it
 

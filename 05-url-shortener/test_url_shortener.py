@@ -50,10 +50,17 @@ class ShortenerTest(unittest.TestCase):
 
     def test_non_http_urls_are_refused(self) -> None:
         shortener = URLShortener(SequentialCodes())
-        for url in ("javascript:alert(1)", "data:text/html,hi", "ftp://x", ""):
+        for url in ("javascript:alert(1)", "data:text/html,hi", "ftp://x", "",
+                    "https://", "http://:80/a", "http://[::1/a"):
             with self.subTest(url=url):
                 with self.assertRaises(ValueError):
                     shortener.shorten(url)
+
+    def test_scheme_case_does_not_matter_and_the_url_is_kept_as_given(self) -> None:
+        shortener = URLShortener(SequentialCodes())
+        for url in ("HTTPS://example.com/a", "Http://Example.com/B"):
+            with self.subTest(url=url):
+                self.assertEqual(shortener.resolve(shortener.shorten(url)), url)
 
     def test_sequential_codes_count_up_and_never_repeat(self) -> None:
         shortener = URLShortener(SequentialCodes())

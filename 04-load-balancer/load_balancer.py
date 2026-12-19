@@ -61,11 +61,22 @@ class LeastConnections:
     """Pick the backend with the fewest requests in flight, relative to its weight.
 
     A slow backend finishes requests slowly, so its count stays high and it gets fewer new
-    ones. It adapts to speed without ever measuring speed.
+    ones. It adapts to speed without ever measuring speed. Tied backends take turns.
     """
 
+    def __init__(self) -> None:
+        self._turn = 0
+        self._last_picked: dict[str, int] = {}
+
     def choose(self, backends: list[Backend]) -> Backend:
-        return min(backends, key=lambda backend: backend.active / backend.weight)
+        # Prefer the longest waiting backend only when load is tied.
+        def rank(backend: Backend) -> tuple[float, int]:
+            return backend.active / backend.weight, self._last_picked.get(backend.name, -1)
+
+        winner = min(backends, key=rank)
+        self._last_picked[winner.name] = self._turn
+        self._turn += 1
+        return winner
 
 
 class SmoothWeightedRoundRobin:

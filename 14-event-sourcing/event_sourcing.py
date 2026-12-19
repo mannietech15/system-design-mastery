@@ -124,7 +124,10 @@ class SnapshotStore:
         self._latest: dict[str, Account] = {}
 
     def maybe_save(self, stream: str, account: Account) -> None:
-        if account.version % self.every == 0:
+        # A batch can skip over an exact multiple of the interval.
+        saved = self._latest.get(stream)
+        last_version = saved.version if saved is not None else 0
+        if account.version - last_version >= self.every:
             self._latest[stream] = Account(account.balance, account.is_open, account.version)
 
     def latest(self, stream: str) -> Account | None:

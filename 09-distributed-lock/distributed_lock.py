@@ -21,6 +21,7 @@ Terms used below:
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass
 from typing import Callable
@@ -53,8 +54,8 @@ class LockService:
 
     def acquire(self, name: str, owner: str, ttl: float) -> Lease | None:
         """A new lease, or None if someone else holds an unexpired one."""
-        # `not ttl > 0` so NaN fails too: a nan ttl would never expire (x <= nan is False).
-        if not ttl > 0:
+        # Infinite leases never expire, and NaN breaks comparisons.
+        if isinstance(ttl, bool) or not math.isfinite(ttl) or ttl <= 0:
             raise ValueError(f"ttl must be > 0, got {ttl}")
         if self._current(name) is not None:
             return None
@@ -65,7 +66,7 @@ class LockService:
 
     def renew(self, lease: Lease, ttl: float) -> Lease | None:
         """Renew with a positive TTL. None if the lease already expired or changed hands."""
-        if not ttl > 0:
+        if isinstance(ttl, bool) or not math.isfinite(ttl) or ttl <= 0:
             raise ValueError(f"ttl must be > 0, got {ttl}")
         current = self._current(lease.name)
         if current is None or current.token != lease.token:
@@ -104,6 +105,8 @@ class FencedStorage:
         self._highest_token: dict[str, int] = {}
 
     def write(self, key: str, value: str, token: int) -> bool:
+        if isinstance(token, bool) or not isinstance(token, int) or token < 0:
+            raise ValueError("token must be a nonnegative integer")
         highest = self._highest_token.get(key, 0)
         if self.check_tokens and token < highest:
             # A newer lease holder has already written: this writer's lease must have expired.

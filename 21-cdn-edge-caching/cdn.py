@@ -26,7 +26,12 @@ from functools import lru_cache
 from typing import Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "fbclid", "gclid"}
+# Every utm_* name Google documents, plus the click IDs other ad networks add. Listed one
+# by one: a startswith("utm_") test would also drop a page's own utm_region-style parameter.
+TRACKING_PARAMS = {
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
+    "utm_source_platform", "utm_creative_format", "utm_marketing_tactic", "fbclid", "gclid",
+}
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
 

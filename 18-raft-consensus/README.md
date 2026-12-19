@@ -42,6 +42,7 @@ All in [raft.py](raft.py). It **extends chapter 10's `Cluster` by importing it**
 
 ```bash
 python demo.py
+python demo.py --seed 7    # a different random run
 python -m unittest
 ```
 

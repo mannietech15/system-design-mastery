@@ -26,9 +26,9 @@ The catch is **keys that keep increasing**: order IDs, timestamps, auto-incremen
 
 All in [sharding.py](sharding.py):
 
-- [`RangePartitioner`](sharding.py#L40-L54): `bisect` over sorted boundaries. [`shards_for_range`](sharding.py#L52-L54) returns only the overlapping run of shards.
-- [`HashPartitioner`](sharding.py#L57-L68): reuses chapter 03's `stable_hash` ([line 28](sharding.py#L28) imports it). Its `shards_for_range` has to return *every* shard.
-- [`ShardedTable`](sharding.py#L71-L112): stores rows by the shard-key column and reports **how many shards each operation asked**, which is the number that turns into latency and load in a real system.
+- [`RangePartitioner`](sharding.py#L40-L56): `bisect` over sorted boundaries. [`shards_for_range`](sharding.py#L52-L56) returns only the overlapping run of shards.
+- [`HashPartitioner`](sharding.py#L59-L73): reuses chapter 03's `stable_hash` ([line 28](sharding.py#L28) imports it). Its `shards_for_range` has to return *every* shard.
+- [`ShardedTable`](sharding.py#L76-L117): stores rows by the shard-key column and reports **how many shards each operation asked**, which is the number that turns into latency and load in a real system.
 
 ## Run it
 

@@ -21,6 +21,7 @@ Terms used below:
 from __future__ import annotations
 
 import copy
+import heapq
 import math
 import random
 import time
@@ -75,7 +76,10 @@ class IdempotencyStore:
         self.ttl_seconds = ttl_seconds
         self._clock = clock
         self._entries: dict[str, _Entry] = {}
+        # Finished keys only, oldest start time first, so cleanup never scans live keys.
+        self._finished: list[tuple[float, str]] = []
         self.replays = 0  # how many requests were answered from memory instead of re-run
+        self.expiry_checks = 0  # finished keys looked at while cleaning up
 
     def handle(self, key: str, params: dict[str, object], operation: Callable[[], R]) -> R:
         """Run `operation` once for `key`; later calls with the same key get the same result."""
@@ -108,13 +112,22 @@ class IdempotencyStore:
         # change what retries get. A real service stores the serialized bytes and gets this free.
         stored = copy.deepcopy(response)
         self._entries[key] = _Entry(stored_params, stored, created_at, done=True)
+        heapq.heappush(self._finished, (created_at, key))
         return response
 
     def _expire_old(self) -> None:
         # Keys can't be kept forever. After the TTL, a retry with an old key runs again, so the
         # TTL must be longer than any client could still be retrying.
+        # Only finished keys are in the heap, so a key still being processed is never removed
+        # and never blocks cleanup. Sorting by start time (not finish time) keeps each key's
+        # expiry moment the same even when a slow request finishes after newer ones.
         cutoff = self._clock() - self.ttl_seconds
-        for key in [k for k, e in self._entries.items() if e.done and e.created_at <= cutoff]:
+        while self._finished:
+            self.expiry_checks += 1
+            created_at, key = self._finished[0]
+            if created_at > cutoff:
+                break  # everything after this one started later, so none has expired
+            heapq.heappop(self._finished)
             del self._entries[key]
 
     def __len__(self) -> int:

@@ -27,13 +27,19 @@ import bisect
 import math
 import operator
 import re
+import unicodedata
 from collections import Counter
 
 STOP_WORDS = {"a", "an", "and", "the", "for", "of", "with", "in", "on", "to", "is"}
 
 
+def _normalize(text: str) -> str:
+    # Preserve accents, but match composed and decomposed spellings equally.
+    return unicodedata.normalize("NFC", text.casefold())
+
+
 def tokenize(text: str) -> list[str]:
-    return [word for word in re.findall(r"[a-z0-9]+", text.lower()) if word not in STOP_WORDS]
+    return [word for word in re.findall(r"[^\W_]+", _normalize(text)) if word not in STOP_WORDS]
 
 
 class InvertedIndex:
@@ -121,11 +127,10 @@ class InvertedIndex:
         top = _result_limit(top)
         if self._vocabulary is None:
             self._vocabulary = sorted(self.postings)
-        prefix = prefix.lower()  # the index holds tokenized (lowercase) words
+        prefix = _normalize(prefix)  # use the same normalization as indexed words
         start = bisect.bisect_left(self._vocabulary, prefix)
-        # "\uffff" sorts after every character a word can contain, so this lands just past
-        # the last word that starts with the prefix.
-        end = bisect.bisect_left(self._vocabulary, prefix + "\uffff")
+        # The largest Unicode code point sorts after letters and digits in any alphabet.
+        end = bisect.bisect_left(self._vocabulary, prefix + chr(0x10ffff))
         found = [(w, len(self.postings[w])) for w in self._vocabulary[start:end]]
         return sorted(found, key=lambda item: (-item[1], item[0]))[:top]
 

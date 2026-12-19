@@ -42,7 +42,7 @@ Then run `cd 03-consistent-hashing && python demo.py` in its terminal.
 | # | Chapter | What the demo proves |
 |---|---|---|
 | 01 | [Rate Limiter](01-rate-limiter/) | Both algorithms cut a 30-request burst to 10, then disagree: the token bucket allows 9 more in the next half second, the sliding window allows 0 |
-| 04 | [Load Balancer](04-load-balancer/) | Least connections cuts average request time from 4.67 to 2.53 ticks around one slow server; health checks let 2 requests hit a dead one first |
+| 04 | [Load Balancer](04-load-balancer/) | Least connections cuts average request time from 4.67 to 2.80 ticks around one slow server; health checks let 2 requests hit a dead one first |
 | 07 | [Circuit Breaker](07-circuit-breaker/) | Turns 73 two-second timeouts into instant failures, saving 146 s of waiting, yet trips 2.4 s *after* the outage, for a reason you need to know |
 | 13 | [Idempotency Keys & Retries](13-idempotency-and-retries/) | Lost replies charge 181 customers twice without idempotency keys and none with them; jitter cuts a 1,000-request retry spike to 165 |
 | 24 | [Distributed Tracing](24-distributed-tracing/) | Halving a service off the critical path saves 0 ms, on it 29 ms; one service dropping `traceparent` splits a trace in two; head sampling keeps 4 of 34 failures, tail sampling all 34 |

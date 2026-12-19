@@ -156,6 +156,26 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(full, fast)  # same balance, open flag and version
         self.assertEqual((full.events_applied, fast.events_applied), (26, 6))
 
+    def test_saving_after_batches_counts_from_the_last_snapshot(self) -> None:
+        store, snapshots = EventStore(), SnapshotStore(every=10)
+        live = opened_with(store, "a")
+        replays = []
+        for _ in range(23):
+            live.apply(store.append("a", "Deposited", 2, expected_version=live.version))
+            if live.version % 3 == 0:
+                snapshots.maybe_save("a", live)
+                restored = Account.load(store, "a", snapshot=snapshots.latest("a"))
+                self.assertEqual(restored, live)
+                replays.append(restored.events_applied)
+        self.assertEqual(replays, [3, 6, 9, 0, 3, 6, 9, 0])
+
+    def test_an_older_account_cannot_replace_a_newer_snapshot(self) -> None:
+        store, snapshots = EventStore(), SnapshotStore(every=10)
+        latest = opened_with(store, "a", *range(1, 20))
+        snapshots.maybe_save("a", latest)
+        snapshots.maybe_save("a", Account.load(store, "a", upto_version=10))
+        self.assertEqual(snapshots.latest("a"), latest)
+
     def test_loading_at_a_version_with_a_snapshot(self) -> None:
         store, snapshots = EventStore(), SnapshotStore(every=3)
         live = opened_with(store, "a", 100, 50)

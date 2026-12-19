@@ -78,12 +78,12 @@ def main() -> None:
     worst = services["none"]
     before = worst.reconcile()
     history = {p: worst.ledger.read(p) for p in worst.order_of}  # to prove nothing is edited
-    for charges in before.values():
-        for charge in charges:
-            worst.refund(charge)
-    refunded = sum(charge.amount for charges in before.values() for charge in charges)
-    streams = list(worst.order_of) + [worst.refund_stream(charge)  # refunds have their own
-                                      for charges in before.values() for charge in charges]
+    # Missing charges and disputed amounts need investigation, not an automatic refund.
+    extras = before["charged twice"] + before["charged, marked failed"]
+    for charge in extras:
+        worst.refund(charge)
+    refunded = sum(charge.amount for charge in extras)
+    streams = list(worst.order_of) + [worst.refund_stream(c) for c in extras]
     events_after = sum(len(worst.ledger.read(stream)) for stream in streams)
     kept = all(worst.ledger.read(p)[:len(old)] == old for p, old in history.items())
     events_before = sum(len(old) for old in history.values())

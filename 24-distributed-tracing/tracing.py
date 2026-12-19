@@ -28,7 +28,9 @@ import random
 import re
 from dataclasses import dataclass
 
-TRACEPARENT = re.compile(r"00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})")
+# Version 00 ends after the flags. A later version may add fields after another dash, so a
+# receiver reads the fields it knows and ignores the rest instead of splitting the trace.
+TRACEPARENT = re.compile(r"([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})(-.*)?")
 
 
 @dataclass(frozen=True)
@@ -47,9 +49,11 @@ def format_traceparent(context: SpanContext) -> str:
 def parse_traceparent(header: str | None) -> SpanContext | None:
     """None for a missing or malformed header: the receiver then starts a new trace."""
     match = TRACEPARENT.fullmatch(header or "")
-    if not match or set(match[1]) == {"0"} or set(match[2]) == {"0"}:
+    if not match or match[1] == "ff" or (match[1] == "00" and match[5]):
+        return None  # version ff is invalid, and version 00 has nothing after the flags
+    if set(match[2]) == {"0"} or set(match[3]) == {"0"}:
         return None  # all-zero IDs can't identify anything
-    return SpanContext(match[1], match[2], sampled=bool(int(match[3], 16) & 1))
+    return SpanContext(match[2], match[3], sampled=bool(int(match[4], 16) & 1))
 
 
 @dataclass
@@ -115,9 +119,12 @@ def critical_path(trace: list[Span]) -> list[Span]:
     waiting for at the end. Before that child started, it was waiting on whichever child
     finished last before that moment, and so on. Recurse into each child the same way.
     """
-    roots = [s for s in trace if s.parent_id is None]
+    # An external caller sends its span ID, but we never record its span.
+    span_ids = {s.span_id for s in trace}
+    roots = [s for s in trace if s.parent_id not in span_ids]
     if len(roots) != 1:
-        raise ValueError(f"a trace needs exactly one root span, found {len(roots)}")
+        hint = " (spans may be missing in the middle)" if len(roots) > 1 else ""
+        raise ValueError(f"a trace needs exactly one root span, found {len(roots)}{hint}")
     children: dict[str, list[Span]] = {}
     for span in trace:
         children.setdefault(span.parent_id or "", []).append(span)

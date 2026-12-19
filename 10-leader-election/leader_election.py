@@ -22,6 +22,7 @@ This chapter covers only the election. Replicating data through the leader is ch
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from enum import Enum
@@ -46,9 +47,10 @@ class Node:
 class Cluster:
     def __init__(self, size: int, rng: random.Random,
                  timeout_ms: tuple[float, float] = (150, 300), heartbeat_ms: float = 50) -> None:
-        if size < 1:
+        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
             raise ValueError(f"size must be >= 1, got {size}")
-        if not 0 < timeout_ms[0] <= timeout_ms[1] or heartbeat_ms >= timeout_ms[0]:
+        if (not all(math.isfinite(t) for t in (*timeout_ms, heartbeat_ms))
+            or not 0 < heartbeat_ms < timeout_ms[0] <= timeout_ms[1]):
             raise ValueError("need 0 < timeout_min <= timeout_max and heartbeat < timeout_min")
         self.nodes = [Node(i) for i in range(size)]
         self.now = 0.0
@@ -133,6 +135,8 @@ class Cluster:
         self._send_heartbeats(node)  # announce at once, before anyone else times out
 
     def tick(self, step_ms: float = 10) -> None:
+        if isinstance(step_ms, bool) or not math.isfinite(step_ms) or step_ms < 0:
+            raise ValueError("step_ms must be finite and >= 0")
         self.now += step_ms
         if self.now >= self._next_heartbeat:
             for leader in self.nodes:

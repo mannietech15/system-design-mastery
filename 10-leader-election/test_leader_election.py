@@ -167,6 +167,19 @@ class ElectionTest(unittest.TestCase):
         nodes = cluster(size=1)
         self.assertIsNotNone(nodes.run_until_leader(1000))
 
+    def test_invalid_timing_and_size_are_rejected(self) -> None:
+        for size in (True, 2.5):
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                Cluster(size, random.Random(1))
+        for kwargs in ({"heartbeat_ms": 0}, {"heartbeat_ms": float("nan")},
+                       {"timeout_ms": (150, float("inf"))}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                Cluster(5, random.Random(1), **kwargs)
+        nodes = Cluster(5, random.Random(1))
+        for step in (-1, float("nan"), float("inf"), True):
+            with self.subTest(step=step), self.assertRaises(ValueError):
+                nodes.tick(step)
+
     def test_bad_configuration_raises(self) -> None:
         for kwargs in ({"timeout_ms": (0, 10)}, {"timeout_ms": (300, 150)},
                        {"timeout_ms": (150, 300), "heartbeat_ms": 200}):

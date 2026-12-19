@@ -16,6 +16,13 @@ def index_of(*texts: str) -> InvertedIndex:
 
 
 class TokenizeTest(unittest.TestCase):
+    def test_unicode_letters_and_canonical_equivalence(self) -> None:
+        self.assertEqual(tokenize("Café Café 東京 Müller"), ["café", "café", "東京", "müller"])
+        index = index_of("東京 Café", "東京駅 Café", "𐐀𐐁")
+        self.assertEqual(index.search_all("café"), [0, 1])
+        self.assertEqual({w for w, _ in index.complete("東")}, {"東京", "東京駅"})
+        self.assertEqual(len(index.complete("𐐨")), 1)
+
     def test_lowercases_splits_and_drops_stop_words(self) -> None:
         self.assertEqual(tokenize("The Red-Shoes, for RUNNING!"), ["red", "shoes", "running"])
 

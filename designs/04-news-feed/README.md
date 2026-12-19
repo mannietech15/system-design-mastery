@@ -35,11 +35,11 @@ The follow graph, the push or pull choice, the merge and the rebuild are this de
 
 All in [feed_service.py](feed_service.py), 142 lines:
 
-- [Lines 35 to 39](feed_service.py#L35-L39) put the two chapter folders on the import path and import them. If a chapter fixes a bug, this design gets the fix too.
-- [`post`](feed_service.py#L82-L92) appends to the author's list, which is always the only write the post needs. Then, unless the author is pulled, it queues one fan-out job per chunk of 100 followers, so many workers can share one big fan-out.
-- [`run_fanout`](feed_service.py#L94-L115) copies the post into each follower's cached timeline. A follower with no cached timeline is skipped. A post that's already there (because a rebuild or a retried job added it) isn't added twice, which is what makes acking after the writes safe.
-- [`read`](feed_service.py#L120-L131) gets the cached timeline, or rebuilds it from the pushed authors' lists on a miss, then merges in the newest posts of every followed author who is pulled.
-- Fan-out writes through a second reference to each cached list ([line 71](feed_service.py#L71)), never through chapter 02's `get`. A delivery isn't a visit: counting it as one would keep every celebrity follower's timeline in the cache forever.
+- [Lines 35 to 39](feed_service.py#L36-L40) put the two chapter folders on the import path and import them. If a chapter fixes a bug, this design gets the fix too.
+- [`post`](feed_service.py#L88-L98) appends to the author's list, which is always the only write the post needs. Then, unless the author is pulled, it queues one fan-out job per chunk of 100 followers, so many workers can share one big fan-out.
+- [`run_fanout`](feed_service.py#L100-L121) copies the post into each follower's cached timeline. A follower with no cached timeline is skipped. A post that's already there (because a rebuild or a retried job added it) isn't added twice, which is what makes acking after the writes safe.
+- [`read`](feed_service.py#L126-L137) gets the cached timeline, or rebuilds it from the pushed authors' lists on a miss, then merges in the newest posts of every followed author who is pulled.
+- Fan-out writes through a second reference to each cached list ([line 71](feed_service.py#L77)), never through chapter 02's `get`. A delivery isn't a visit: counting it as one would keep every celebrity follower's timeline in the cache forever.
 
 ## Run it
 

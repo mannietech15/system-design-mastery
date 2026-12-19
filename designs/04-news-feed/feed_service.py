@@ -23,6 +23,7 @@ Terms used below:
 from __future__ import annotations
 
 import itertools
+import math
 import sys
 from bisect import insort
 from collections.abc import Iterable
@@ -51,6 +52,11 @@ class Post:
 class FeedService:
     def __init__(self, follows: dict[str, set[str]], pull_above: float, cached_timelines: int,
                  clock: Clock, timeline_length: int = 50, chunk: int = 100) -> None:
+        # Infinity pushes everything; -1 pulls everything. NaN silently pushes everything.
+        if isinstance(pull_above, bool) or (
+            isinstance(pull_above, float) and math.isnan(pull_above)
+        ):
+            raise ValueError("pull_above must not be NaN or a boolean")
         if timeline_length < 1 or chunk < 1:
             raise ValueError("timeline_length and chunk must be >= 1")
         self.following = {user: sorted(authors) for user, authors in follows.items()}

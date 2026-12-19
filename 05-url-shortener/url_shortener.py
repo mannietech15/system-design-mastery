@@ -22,6 +22,7 @@ import sys
 from collections.abc import Collection
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlsplit
 
 # Reuse chapter 02's cache by importing it, not copying it. Chapter folders aren't packages
 # (their names start with digits), so we put that folder on the import path.
@@ -98,6 +99,19 @@ class RandomCodes:
             self.collisions += 1
 
 
+def is_web_url(url: str) -> bool:
+    """True for an http(s) link to a site. Schemes ignore case (RFC 3986), so HTTPS:// is one.
+
+    Refuse javascript:, data: and friends: a shortener must not become a way to disguise a
+    script behind an innocent-looking link. "https://" with no site can't lead anywhere.
+    """
+    try:
+        parts = urlsplit(url)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)  # scheme: lowercased
+    except ValueError:  # an unclosed "[" in an IPv6 address
+        return False
+
+
 class URLShortener:
     def __init__(self, codes: CodeStrategy, cache_capacity: int = 100) -> None:
         self._codes = codes
@@ -106,9 +120,7 @@ class URLShortener:
         self.store_reads = 0  # how often we had to go to the "database"
 
     def shorten(self, url: str) -> str:
-        if not url.startswith(("http://", "https://")):
-            # Refuse javascript:, data: and friends: a shortener must not become a way to
-            # disguise a script behind an innocent-looking link.
+        if not is_web_url(url):
             raise ValueError(f"only http(s) URLs can be shortened: {url!r}")
         code = self._codes.next_code(self._store)
         self._store[code] = url

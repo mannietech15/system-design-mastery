@@ -2,10 +2,12 @@
 
 SIMULATION: every node lives in one process, a "message" is a dict copy, message loss is a
 seeded coin flip, and time is counted in rounds. Output is the same on every run.
+Pass --seed N to see a different run, such as `python demo.py --seed 7`.
 """
 
 from __future__ import annotations
 
+import argparse
 import math
 import random
 
@@ -14,10 +16,12 @@ from gossip import Cluster
 FANOUT = 1  # peers each node gossips with per round
 LOSS, CRASHED = 0.3, 0.2  # part 2: share of messages lost and of nodes crashed
 TIMEOUTS = (2, 6)  # part 3: a short and a long failure-detection timeout, in rounds
+SEED = 0  # the run shown in the README; --seed N adds N to every seed below
 
 
-def spread(size: int, loss: float = 0.0, crashed: float = 0.0) -> tuple[int | None, int]:
-    rng = random.Random(size)
+def spread(size: int, loss: float = 0.0, crashed: float = 0.0,
+           seed: int = SEED) -> tuple[int | None, int]:
+    rng = random.Random(size + seed)
     cluster = Cluster(size, rng, fanout=FANOUT, loss=loss, heartbeats=False)
     for node in rng.sample(cluster.nodes[1:], int(size * crashed)):
         node.alive = False
@@ -26,7 +30,7 @@ def spread(size: int, loss: float = 0.0, crashed: float = 0.0) -> tuple[int | No
     return rounds, cluster.messages
 
 
-def main() -> None:
+def main(seed: int = SEED) -> None:
     print("SIMULATION: nodes in one process, messages are dict copies, time is in rounds")
     print()
 
@@ -36,14 +40,14 @@ def main() -> None:
           f"{'messages per node':>19}")
     results = {}
     for size in (10, 100, 1000, 10_000):
-        rounds, messages = spread(size)
+        rounds, messages = spread(size, seed=seed)
         results[size] = (rounds, messages / size)
         print(f"      {size:>8,}{rounds:>24}{math.log2(size):>13.1f}"
               f"{messages / size:>19.1f}")
     print()
 
-    clean, _ = spread(1000)
-    lossy, _ = spread(1000, loss=LOSS, crashed=CRASHED)
+    clean, _ = spread(1000, seed=seed)
+    lossy, _ = spread(1000, loss=LOSS, crashed=CRASHED, seed=seed)
     print(f"[2/3] 1,000 nodes again, but {LOSS:.0%} of messages are lost and {CRASHED:.0%} of "
           "nodes have crashed")
     print(f"      rounds until every live node knows: {lossy} (vs {clean} with no failures)")
@@ -57,7 +61,7 @@ def main() -> None:
           f"{'wrong pairs':>13}")
     detection = {}
     for timeout in TIMEOUTS:
-        cluster = Cluster(50, random.Random(9), fanout=FANOUT, loss=0.2, timeout=timeout)
+        cluster = Cluster(50, random.Random(9 + seed), fanout=FANOUT, loss=0.2, timeout=timeout)
         wrong, noticed = set(), {}
         for _ in range(60):
             if cluster.round == 20:
@@ -89,4 +93,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Gossip spread, loss and failure detection.")
+    parser.add_argument("--seed", type=int, default=SEED,
+                        help=f"number added to every seed the demo uses (default {SEED})")
+    main(parser.parse_args().seed)

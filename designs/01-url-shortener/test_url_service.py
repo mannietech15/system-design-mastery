@@ -30,9 +30,13 @@ class ShortenAndRedirectTest(unittest.TestCase):
 
     def test_only_http_links_can_be_shortened(self) -> None:
         service, _ = make_service()
-        with self.assertRaises(ValueError):
-            service.shorten("alice", "javascript:alert(1)")
+        for url in ("javascript:alert(1)", "data:text/html,hi", "https://"):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    service.shorten("alice", url)
         self.assertEqual(len(service), 0)
+        code = service.shorten("alice", "HTTPS://example.com/a")
+        self.assertEqual(service.redirect("bob", code), "HTTPS://example.com/a")
 
     def test_the_second_redirect_comes_from_the_cache(self) -> None:
         service, _ = make_service()

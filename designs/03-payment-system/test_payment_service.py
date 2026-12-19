@@ -160,6 +160,24 @@ class WorkerTest(unittest.TestCase):
 
 
 class ReconcileTest(unittest.TestCase):
+    def test_success_without_a_provider_charge_needs_review(self) -> None:
+        service, provider, _ = make()
+        payment = service.pay("order-1", 500, "key-1")
+        service.work()
+        self.assertFalse(any(service.reconcile().values()))
+        provider.charges.clear()
+        self.assertEqual(service.reconcile()["missing charge"], [payment])
+
+    def test_wrong_amount_is_not_an_extra_charge_to_refund(self) -> None:
+        service, provider, _ = make()
+        payment = service.pay("order-1", 500, "key-1")
+        service.work()
+        wrong = Charge(provider.charges[0].id, "order-1", payment, 450)
+        provider.charges[0] = wrong
+        report = service.reconcile()
+        self.assertEqual(report["amount mismatch"], [wrong])
+        self.assertEqual(sum(map(len, report.values())), 1)
+
     def test_refunds_clear_every_problem_and_keep_the_paid_charge(self) -> None:
         service, provider, clock = make(["reply"], provider_keys=False)
         payment = service.pay("order-1", 500, "key-1")
@@ -178,7 +196,8 @@ class ReconcileTest(unittest.TestCase):
         payment = service.pay("order-1", 500, "key-1")
         service.work(crashes=lambda: True)  # charged, then the worker died
         self.assertEqual(service.reconcile(), {"charged twice": [], "charged, marked failed": [],
-                                               "charged, still pending": provider.charges})
+                                               "charged, still pending": provider.charges,
+                                               "missing charge": [], "amount mismatch": []})
         with self.assertRaisesRegex(ValueError, "pending"):
             service.refund(provider.charges[0])
         drain(service, clock)

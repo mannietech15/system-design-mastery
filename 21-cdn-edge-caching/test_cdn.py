@@ -20,6 +20,21 @@ class CacheKeyTest(unittest.TestCase):
         b = normalized_key("https://s.example/p?a=1&b=2")
         self.assertEqual(a, b)
 
+    def test_every_documented_utm_parameter_is_dropped(self) -> None:
+        # Regression for #213: only utm_source, utm_medium and utm_campaign were stripped,
+        # so links tagged with any other utm_* name cached the same page twice.
+        plain = normalized_key("https://s.example/p")
+        for name in ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+                     "utm_id", "utm_source_platform", "utm_creative_format",
+                     "utm_marketing_tactic"):
+            with self.subTest(name=name):
+                tagged = normalized_key(f"https://s.example/p?{name}=x")
+                self.assertEqual(tagged, plain)
+
+    def test_a_parameter_that_only_starts_like_utm_still_matters(self) -> None:
+        self.assertNotEqual(normalized_key("https://s.example/p?utm_region=eu"),
+                            normalized_key("https://s.example/p"))
+
     def test_real_parameters_still_matter(self) -> None:
         self.assertNotEqual(normalized_key("https://s.example/p?lang=en"),
                             normalized_key("https://s.example/p?lang=fr"))

@@ -2,21 +2,24 @@
 
 SIMULATION: the "database" is a dict that counts reads and writes, requests come from a seeded
 generator, and time is computed rather than waited for. Output is the same on every run.
+Pass --seed N to see a different run, such as `python demo.py --seed 7`.
 """
 
 from __future__ import annotations
 
+import argparse
 import random
 
 from caching import CacheAside, Database, WriteBack, WriteThrough, simulate_hot_key
 
 KEYS, OPS, WRITE_SHARE, FLUSH_EVERY = 500, 10_000, 0.3, 100
 RATE, RECOMPUTE, TRIALS = 200, 0.2, 200
+SEED = 0  # the run shown in the README; --seed N adds N to every seed below
 
 
-def workload() -> list[tuple[str, str, int]]:
+def workload(seed: int = SEED) -> list[tuple[str, str, int]]:
     """(operation, key, n). Popularity is skewed: key k is chosen with weight 1/k."""
-    rng = random.Random(3)
+    rng = random.Random(3 + seed)
     keys = [f"item:{k}" for k in range(1, KEYS + 1)]
     weights = [1 / k for k in range(1, KEYS + 1)]
     chosen = rng.choices(keys, weights=weights, k=OPS)
@@ -24,12 +27,13 @@ def workload() -> list[tuple[str, str, int]]:
             for n, key in enumerate(chosen)]
 
 
-def run(strategy_class: type, crash_at: int | None = None) -> tuple[CacheAside, int]:
+def run(strategy_class: type, crash_at: int | None = None,
+        seed: int = SEED) -> tuple[CacheAside, int]:
     db = Database()
     db.data = {f"item:{k}": "v0" for k in range(1, KEYS + 1)}
     cache = strategy_class(db)
     lost = 0
-    for op, key, n in workload():
+    for op, key, n in workload(seed):
         if crash_at is not None and n == crash_at:
             lost = cache.crash()
             break
@@ -41,7 +45,7 @@ def run(strategy_class: type, crash_at: int | None = None) -> tuple[CacheAside, 
     return cache, lost
 
 
-def main() -> None:
+def main(seed: int = SEED) -> None:
     print(f"SIMULATION: a counting in-memory database; {OPS:,} requests over {KEYS} keys, "
           f"{WRITE_SHARE:.0%} writes")
     print()
@@ -51,13 +55,13 @@ def main() -> None:
     results = {}
     for name, cls in (("cache-aside", CacheAside), ("write-through", WriteThrough),
                       ("write-back", WriteBack)):
-        cache, _ = run(cls)
+        cache, _ = run(cls, seed=seed)
         results[name] = cache.db
         print(f"      {name:<15}{cache.hit_rate:>15.1%}{cache.db.reads:>10,}"
               f"{cache.db.writes:>11,}")
     print()
 
-    _, lost = run(WriteBack, crash_at=OPS - 50)
+    _, lost = run(WriteBack, crash_at=OPS - 50, seed=seed)
     saved = 1 - results["write-back"].writes / results["write-through"].writes
     print(f"[2/3] Write-back flushes every {FLUSH_EVERY:,} requests. It cut database writes by "
           f"{saved:.0%},")
@@ -67,13 +71,14 @@ def main() -> None:
 
     totals = {mode: [0, 0, 0.0] for mode in ("naive", "single-flight", "xfetch")}
     for trial in range(TRIALS):
-        rng = random.Random(trial)
+        rng = random.Random(trial + seed)
         arrivals, now = [], 0.0
         while now < 20:
             now += rng.expovariate(RATE)
             arrivals.append(now)
         for mode in totals:
-            result = simulate_hot_key(arrivals, 10.0, RECOMPUTE, mode, random.Random(trial + 1))
+            flights = random.Random(trial + 1 + seed)
+            result = simulate_hot_key(arrivals, 10.0, RECOMPUTE, mode, flights)
             totals[mode][0] += result.db_loads
             totals[mode][1] += result.waited
             totals[mode][2] += result.early_by
@@ -97,4 +102,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Caching strategies, write-back crash, stampede.")
+    parser.add_argument("--seed", type=int, default=SEED,
+                        help=f"number added to every seed the demo uses (default {SEED})")
+    main(parser.parse_args().seed)

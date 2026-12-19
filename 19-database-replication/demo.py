@@ -3,10 +3,12 @@
 SIMULATION: one primary and two replicas in memory. Network delays are drawn from a seeded
 generator (replica-1 is close and fast, replica-2 is far and sometimes slow), and time is a
 number of milliseconds we compute, not wait for. Output is the same on every run.
+Pass --seed N to see a different run, such as `python demo.py --seed 7`.
 """
 
 from __future__ import annotations
 
+import argparse
 import random
 
 from replication import ReplicatedDatabase, Replica
@@ -16,11 +18,12 @@ EVERY_MS = 10
 READ_AFTER_MS = 50
 CRASH_MS = 1000
 NEAR, FAR = (2, 25), (20, 300)  # one-way delay ranges to replica-1 and replica-2, ms
+SEED = 0  # the run shown in the README; --seed N adds N to every seed below
 
 
-def cluster(mode: str, seed: int = 7) -> ReplicatedDatabase:
+def cluster(mode: str, seed: int = SEED) -> ReplicatedDatabase:
     replicas = [Replica("replica-1", NEAR), Replica("replica-2", FAR)]
-    return ReplicatedDatabase(replicas, mode, random.Random(seed))
+    return ReplicatedDatabase(replicas, mode, random.Random(7 + seed))
 
 
 def percentile(values: list[float], p: float) -> float:
@@ -28,15 +31,15 @@ def percentile(values: list[float], p: float) -> float:
     return ordered[min(len(ordered) - 1, int(p * len(ordered)))]
 
 
-def main() -> None:
+def main(seed: int = SEED) -> None:
     print(f"SIMULATION: 1 primary + 2 replicas; a write every {EVERY_MS} ms; "
           "network delays are seeded")
     print(f"            replica-1: {NEAR[0]}-{NEAR[1]} ms away    "
           f"replica-2: {FAR[0]}-{FAR[1]} ms away")
     print()
 
-    db = cluster("async")
-    rng = random.Random(1)
+    db = cluster("async", seed)
+    rng = random.Random(1 + seed)
     stale = stale_with_token = to_primary = 0
     for n in range(WRITES):
         now = n * EVERY_MS
@@ -57,7 +60,7 @@ def main() -> None:
     print("[2/3] How long until the client hears \"saved\"?")
     print(f"      {'mode':<11}{'average':>10}{'p99':>10}")
     for mode in ("async", "semi-sync", "sync"):
-        db = cluster(mode)
+        db = cluster(mode, seed)
         waits = [db.write("k", str(n), n * EVERY_MS)[1] - n * EVERY_MS for n in range(WRITES)]
         average, p99 = sum(waits) / len(waits), percentile(waits, 0.99)
         print(f"      {mode:<11}{average:>8.1f} ms{p99:>7.1f} ms")
@@ -69,7 +72,7 @@ def main() -> None:
     print(f"      {'mode':<11}{'replicas all fine':>19}{'replica-1 lost too':>20}")
     lost_by_mode, lost_both = {}, {}
     for mode in ("async", "semi-sync", "sync"):
-        db = cluster(mode)
+        db = cluster(mode, seed)
         for n in range(WRITES):
             db.write("k", str(n), n * EVERY_MS)
         _, lost = db.fail_over(CRASH_MS)
@@ -89,4 +92,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Replication lag, write latency and lost writes.")
+    parser.add_argument("--seed", type=int, default=SEED,
+                        help=f"number added to every seed the demo uses (default {SEED})")
+    main(parser.parse_args().seed)

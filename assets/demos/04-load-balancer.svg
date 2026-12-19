@@ -15,7 +15,7 @@
 <text class="l a6" x="24" y="184" fill="#ECE8E1">[2/3] Server c is 5x slower than a and b. 450 requests:</text>
 <text class="l a7" x="24" y="202" fill="#ECE8E1">      strategy             sent to c  peak in flight on c  avg time</text>
 <text class="l a8" x="24" y="220" fill="#ECE8E1">      round robin                33%                   10    4.67 t</text>
-<text class="l a9" x="24" y="238" fill="#ECE8E1">      least connections           7%                    2    2.53 t</text>
+<text class="l a9" x="24" y="238" fill="#ECE8E1">      least connections          10%                    3    2.80 t</text>
 <text class="l a10" x="24" y="256" fill="#ECE8E1"></text>
 <text class="l a11" x="24" y="274" fill="#ECE8E1">[3/3] 3 requests per tick. c dies at tick 4, recovers at tick 12.</text>
 <text class="l a12" x="24" y="292" fill="#ECE8E1">      Health checks every 2 ticks; 2 failures to mark down, 2 passes to mark up.</text>
@@ -25,7 +25,7 @@
 <text class="l a16" x="24" y="364" fill="#ECE8E1">      c     1111xx........111111</text>
 <text class="l a17" x="24" y="382" fill="#ECE8E1">      (digit = requests served, x = sent to a dead server, . = none)</text>
 <text class="l a18" x="24" y="400" fill="#ECE8E1"></text>
-<text class="l a19" x="24" y="418" fill="#FFB224">RESULT: least connections cut average request time from 4.67 to 2.53 ticks,</text>
+<text class="l a19" x="24" y="418" fill="#FFB224">RESULT: least connections cut average request time from 4.67 to 2.80 ticks,</text>
 <text class="l a20" x="24" y="436" fill="#FFB224">        by sending less work to the slow server.</text>
 <text class="l a21" x="24" y="454" fill="#FFB224">        c died at tick 4 but was marked down at tick 6: 2 requests hit it in between.</text>
 <text class="l a22" x="24" y="472" fill="#FFB224">        It recovered at tick 12 and got traffic again from tick 14.</text>

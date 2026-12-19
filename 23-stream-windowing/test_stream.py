@@ -64,11 +64,29 @@ class Watermarks(unittest.TestCase):
         self.assertEqual(feed(counter, at(30), at(64)), [])  # watermark 59: not yet
         self.assertEqual([r.total for r in feed(counter, at(65))], [1])  # watermark 60
 
+    def test_fractional_max_delay_publishes_at_the_window_end(self) -> None:
+        counter = WindowedCount(0.1, max_delay=0.1)
+        self.assertEqual(feed(counter, at(0.1), at(0.29)), [])
+        self.assertEqual(feed(counter, at(0.3)), [Result(0.1, 1, 0.3, update=False)])
+        self.assertEqual(counter.watermark, 0.2)
+        self.assertEqual(feed(counter, at(0.15, arrival_time=0.31)), [])
+        self.assertEqual(counter.watermark, 0.2)
+        self.assertEqual(counter.dropped, 1)
+
     def test_out_of_order_within_max_delay_is_counted_in_the_first_result(self) -> None:
         counter = WindowedCount(60, max_delay=10)
         results = feed(counter, at(58), at(62), at(55, arrival_time=63), at(71))
         self.assertEqual(results[0].total, 2)
         self.assertFalse(results[0].update)
+
+    def test_rejects_far_future_timestamps_without_moving_watermark(self) -> None:
+        counter = WindowedCount(60, max_ahead=5)
+        feed(counter, at(10), at(4_000_000_000, 25), at(34, 30))
+        self.assertEqual((counter.watermark, counter.rejected), (34, 1))
+        feed(counter, *(at(t) for t in range(35, 330)))
+        self.assertEqual(counter.dropped, 0)
+        with self.assertRaises(ValueError):
+            WindowedCount(60, max_ahead=float("nan"))
 
     def test_watermark_never_goes_backwards(self) -> None:
         counter = WindowedCount(60, max_delay=5)

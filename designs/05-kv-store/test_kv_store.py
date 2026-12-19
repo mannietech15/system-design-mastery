@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
+import random
 import unittest
 
 from chaos import run_chaos
 from kv_store import KVStore, Replica
-from linearizability import Op, failing_keys, linearizable, shrink
+from linearizability import Op, apply, failing_keys, linearizable, shrink
 from idempotency import IdempotencyStore  # importable once kv_store set up the paths
 from raft import safety_violations
 
@@ -15,7 +16,59 @@ def op(kind: str, value: str | None, invoked: int, returned: int | None,
     return Op(client, kind, key, value, invoked, returned)
 
 
+def recursive_linearizable(ops: list[Op]) -> bool:
+    """The original checker, kept here to compare answers on short histories."""
+    ops = [op for op in ops if not (op.kind == "get" and op.returned is None)]
+    must_finish = sum(1 << i for i, op in enumerate(ops) if op.returned is not None)
+    failed: set[tuple[int, str | None]] = set()
+
+    def search(done: int, value: str | None) -> bool:
+        if done & must_finish == must_finish:
+            return True
+        if (done, value) in failed:
+            return False
+        left = [i for i in range(len(ops)) if not done >> i & 1]
+        first_return = min((ops[i].returned for i in left if ops[i].returned is not None),
+                           default=None)
+        for i in left:
+            op = ops[i]
+            if first_return is not None and op.invoked > first_return:
+                continue
+            if op.kind == "get" and op.value != value:
+                continue
+            if search(done | 1 << i, apply(op, value)):
+                return True
+        failed.add((done, value))
+        return False
+
+    return search(0, None)
+
+
 class CheckerTest(unittest.TestCase):
+    def test_long_history_of_sequential_writes(self) -> None:
+        history = [op("set", str(i), 2 * i, 2 * i + 1) for i in range(5_000)]
+        self.assertTrue(linearizable(history))
+
+    def test_small_histories_match_the_recursive_checker(self) -> None:
+        rng = random.Random(42)
+        outcomes = set()
+        for _ in range(500):
+            count = rng.randrange(8)
+            # Pair shuffled event numbers so operations can overlap but no two events tie.
+            events = list(range(2 * count))
+            rng.shuffle(events)
+            history = []
+            for client in range(count):
+                start, end = sorted((events.pop(), events.pop()))
+                kind = rng.choice(("set", "append", "get"))
+                value = rng.choice((None, "a", "b", "ab") if kind == "get" else ("a", "b"))
+                history.append(op(kind, value, start, None if rng.random() < 0.25 else end,
+                                  client=client))
+            expected = recursive_linearizable(history)
+            outcomes.add(expected)
+            self.assertEqual(linearizable(history), expected, history)
+        self.assertEqual(outcomes, {True, False})
+
     def test_one_after_another_is_linearizable(self) -> None:
         self.assertTrue(linearizable([op("set", "1,", 1, 2), op("append", "2,", 3, 4),
                                       op("get", "1,2,", 5, 6)]))

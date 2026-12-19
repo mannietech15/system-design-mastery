@@ -154,6 +154,15 @@ class SettingsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             FeedService(star(1), INF, 0, Clock())  # chapter 02's cache needs capacity >= 1
 
+    def test_pull_threshold_rejects_nan_and_bool(self) -> None:
+        for value in (float("nan"), True, False):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                FeedService(star(1), value, 10, Clock())
+        for value in (-1, 0, INF):
+            with self.subTest(value=value):
+                feed = FeedService(star(1), value, 10, Clock())
+                self.assertEqual(feed.pulled("celeb"), 1 > value)
+
     def test_following_an_unknown_user_is_an_error(self) -> None:
         with self.assertRaises(KeyError):
             FeedService({"a": {"ghost"}}, INF, 10, Clock())
