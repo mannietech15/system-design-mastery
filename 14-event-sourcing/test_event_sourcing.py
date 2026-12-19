@@ -105,6 +105,14 @@ class AccountTest(unittest.TestCase):
                     account.withdraw(store, "a", bad)  # type: ignore
         self.assertEqual(Account.load(store, "a").balance, 100)
 
+    def test_an_account_that_was_never_opened_cannot_withdraw(self) -> None:
+        store = EventStore()
+        store.append("ghost", "Deposited", 50, expected_version=0)  # no "Opened" event
+        account = Account.load(store, "ghost")
+        with self.assertRaises(ValueError):
+            account.withdraw(store, "ghost", 20)
+        self.assertEqual([e.kind for e in store.read("ghost")], ["Deposited"])
+
     def test_two_decisions_on_the_same_version_cannot_both_be_written(self) -> None:
         store = EventStore()
         first = opened_with(store, "a", 70)

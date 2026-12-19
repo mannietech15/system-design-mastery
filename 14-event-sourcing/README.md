@@ -29,7 +29,7 @@ All in [event_sourcing.py](event_sourcing.py):
 - [`EventStore.append`](event_sourcing.py#L48-L62): it first refuses an event no reader could replay, an unknown kind or a negative amount ([lines 52-55](event_sourcing.py#L52-L55)), because an append-only store can never take one back. Then the concurrency check, [lines 57-59](event_sourcing.py#L57-L59). `expected_version=None` skips it, which exists only so the demo can show the race.
 - [`Account.apply`](event_sourcing.py#L78-L89): the fold. Every state change in the system is one of these branches.
 - [`Account.load`](event_sourcing.py#L91-L104): replay from the start or from a snapshot, optionally stopping at a version.
-- [`Account.withdraw`](event_sourcing.py#L106-L112): a command. It checks the rules against the loaded state, then appends with `expected_version=self.version`, so it fails if anyone else got there first.
+- [`Account.withdraw`](event_sourcing.py#L106-L114): a command. It checks the rules against the loaded state, then appends with `expected_version=self.version`, so it fails if anyone else got there first.
 - `Event` is a frozen dataclass: trying to change one raises an error, and a test checks it.
 
 ## Run it

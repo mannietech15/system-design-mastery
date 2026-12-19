@@ -105,6 +105,8 @@ class Account:
 
     def withdraw(self, store: EventStore, stream: str, amount: int) -> Event:
         """A command: check the rules against current state, then record the decision."""
+        if not self.is_open:  # the store accepts any stream: the account rules live here
+            raise ValueError(f"account {stream!r} is not open, so nothing can be withdrawn")
         if isinstance(amount, bool) or not math.isfinite(amount) or amount <= 0:
             raise ValueError(f"amount must be a finite positive number, got {amount!r}")
         if amount > self.balance:
