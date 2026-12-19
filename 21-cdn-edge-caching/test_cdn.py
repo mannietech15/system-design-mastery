@@ -61,6 +61,23 @@ class CacheKeyTest(unittest.TestCase):
         self.assertNotEqual(normalized_key("https://s.example/file?download"),
                             normalized_key("https://s.example/file"))
 
+    def test_percent_encoding_spelling_in_the_path_does_not_split_the_key(self) -> None:
+        for first, second in (("/caf%C3%A9", "/caf%c3%a9"), ("/~ann", "/%7Eann"),
+                              ("/a-b_c.d", "/a%2Db%5Fc%2Ed"), ("/Ab1", "/%41%621")):
+            with self.subTest(first=first, second=second):
+                self.assertEqual(normalized_key("https://s.example" + first),
+                                 normalized_key("https://s.example" + second))
+
+    def test_an_encoded_slash_is_not_a_slash(self) -> None:
+        self.assertNotEqual(normalized_key("https://s.example/a%2Fb"),
+                            normalized_key("https://s.example/a/b"))
+        self.assertEqual(normalized_key("https://s.example/a%2fb"),
+                         normalized_key("https://s.example/a%2Fb"))
+
+    def test_non_utf8_path_bytes_keep_distinct_keys(self) -> None:
+        self.assertNotEqual(normalized_key("https://a.com/caf%E9"),
+                            normalized_key("https://a.com/caf%E8"))
+
     def test_raw_key_keeps_every_spelling(self) -> None:
         self.assertNotEqual(raw_key("https://s.example/p?a=1&b=2"),
                             raw_key("https://s.example/p?b=2&a=1"))

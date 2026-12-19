@@ -21,8 +21,10 @@ Terms used below (all standard HTTP):
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from functools import lru_cache
+from string import ascii_letters, digits
 from typing import Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -33,6 +35,16 @@ TRACKING_PARAMS = {
     "utm_source_platform", "utm_creative_format", "utm_marketing_tactic", "fbclid", "gclid",
 }
 DEFAULT_PORTS = {"http": 80, "https": 443}
+UNRESERVED = frozenset(ascii_letters + digits + "-._~")  # RFC 3986 section 2.3
+
+
+def _normalize_percent(path: str) -> str:
+    """Same page, same spelling: %c3 -> %C3 (RFC 3986 6.2.2.1), %7E -> ~ (6.2.2.2). Only
+    unreserved characters are decoded: %2F must stay encoded, or /a%2Fb would merge with /a/b."""
+    def fix(match: re.Match[str]) -> str:
+        char = chr(int(match.group(1), 16))
+        return char if char in UNRESERVED else match.group(0).upper()
+    return re.sub(r"%([0-9A-Fa-f]{2})", fix, path)
 
 
 def raw_key(url: str) -> str:
@@ -63,7 +75,7 @@ def normalized_key(url: str) -> str:
                    key=lambda pair: pair[0])
     # An empty path means "/" for http and https (RFC 3986 6.2.3), so the bare domain and "/"
     # share a key. Only an empty path: /a and /a/ can be different pages.
-    path = parts.path or ("/" if scheme in DEFAULT_PORTS else "")
+    path = _normalize_percent(parts.path) or ("/" if scheme in DEFAULT_PORTS else "")
     return f"{scheme}://{netloc}{path}?{urlencode(query, errors='surrogateescape')}"
 
 
