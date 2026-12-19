@@ -27,8 +27,8 @@ All in [bloom_filter.py](bloom_filter.py):
 
 - [`optimal_size`](bloom_filter.py#L23-L37): the two formulas above.
 - [`_positions`](bloom_filter.py#L55-L67): computing 7 separate hashes would be slow, so it takes one 128-bit BLAKE2 hash, splits it into two halves *h1* and *h2*, and uses *h1 + i·h2* for *i* = 0..k−1. This **double hashing** behaves like *k* independent hashes for a Bloom filter at the cost of one. The step is nudged until it shares no factor with *m*, so an item's *k* positions are always *k* different bits (when *k* is at most *m*). An odd step alone isn't enough: with *m* = 9, a step of 3 visits only 3 bits.
-- [`add`](bloom_filter.py#L69-L72) and [`__contains__`](bloom_filter.py#L74-L79): set bits, then check that *all* of them are set. The bits are packed 8 to a byte in a `bytearray`, which is where the memory saving comes from.
-- [`predicted_false_positive_rate`](bloom_filter.py#L81-L84): (1 − e^(−kn/m))^k, compared against the measured rate in the demo.
+- [`add`](bloom_filter.py#L69-L79) and [`__contains__`](bloom_filter.py#L81-L86): set bits, then check that *all* of them are set. The bits are packed 8 to a byte in a `bytearray`, which is where the memory saving comes from.
+- [`predicted_false_positive_rate`](bloom_filter.py#L88-L91): (1 − e^(−kn/m))^k, compared against the measured rate in the demo.
 
 ## Run it
 
