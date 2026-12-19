@@ -67,9 +67,16 @@ class BloomFilter:
         return [(h1 + i * step) % self.bits for i in range(self.hash_count)]
 
     def add(self, item: str) -> None:
+        # Count distinct items, not calls: re-adding sets no new bit, so the filter is no
+        # fuller. A new item whose bits were all set already (a false positive) is not
+        # counted either, which makes the count, and the prediction, slightly low.
+        new_bit = False
         for position in self._positions(item):
-            self._array[position // 8] |= 1 << (position % 8)
-        self.items_added += 1
+            byte, mask = position // 8, 1 << (position % 8)
+            new_bit = new_bit or not self._array[byte] & mask
+            self._array[byte] |= mask
+        if new_bit:
+            self.items_added += 1
 
     def __contains__(self, item: object) -> bool:
         """False means definitely never added. True means probably added."""
