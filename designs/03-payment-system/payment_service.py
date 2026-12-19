@@ -152,14 +152,17 @@ class PaymentService:
         self.jobs.delete(job.receipt)
         return True
 
-    def reconcile(self) -> dict[str, list[Charge]]:
-        """Charges the ledger can't explain. An order paid in the ledger keeps one charge."""
-        # "Ever succeeded", not "last event": a later refund doesn't mean it was never paid.
-        paid = {self.order_of[p] for p in self.order_of
-                if any(e.kind == "Succeeded" for e in self.ledger.read(p))}
+    def reconcile(self) -> dict[str, list[Charge] | list[str]]:
+        """Compare both records. Missing charges are identified by ledger payment ID."""
+        succeeded = {p: e.amount for p in self.order_of for e in self.ledger.read(p)
+                     if e.kind == "Succeeded"}
+        paid = {self.order_of[p] for p in succeeded}
+        # A refunded charge is still evidence that the provider took the payment.
+        recorded = {c.payment for c in self.provider.charges}
+        missing = [p for p in succeeded if p not in recorded]
         kept: set[str] = set()
         problems: dict[str, list[Charge]] = {"charged twice": [], "charged, marked failed": [],
-                                             "charged, still pending": []}
+                                             "charged, still pending": [], "amount mismatch": []}
         for charge in self.provider.charges:
             if charge.id in self.provider.refunded:
                 continue
@@ -168,12 +171,15 @@ class PaymentService:
                 # an extra charge yet: look again once the payment has settled.
                 problems["charged, still pending"].append(charge)
                 continue
+            if charge.payment in succeeded and charge.amount != succeeded[charge.payment]:
+                problems["amount mismatch"].append(charge)
+                continue  # investigate the amount rather than automatically refunding it
             if charge.order not in paid:
                 problems["charged, marked failed"].append(charge)
             elif charge.order in kept:
                 problems["charged twice"].append(charge)
             kept.add(charge.order)
-        return problems
+        return {**problems, "missing charge": missing}
 
     def refund(self, charge: Charge) -> None:
         """Give one charge's money back, once, however often this is called.
