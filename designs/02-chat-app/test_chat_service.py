@@ -124,6 +124,17 @@ class PhoneTest(unittest.TestCase):
         self.assertEqual([m.text for m in ana.shown["team"]], ["one", "two"])
         self.assertEqual(len(service.inboxes["ana"]), 0)  # acked
 
+    def test_a_user_in_no_conversation_syncs_to_an_empty_screen(self) -> None:
+        service, _ = make_service()
+        dan = Phone(service, "dan")
+        dan.sync()  # no inbox yet: nothing to show, not a KeyError
+        self.assertEqual((dan.shown, dan.notices), ({}, 0))
+        self.assertNotIn("dan", service.inboxes)  # syncing must not create one
+        service.create("dm", ["ana", "dan"])
+        service.send("ana", "dm", "welcome", "a1", "chat-1")
+        dan.sync()
+        self.assertEqual([m.text for m in dan.shown["dm"]], ["welcome"])
+
     def test_an_offline_phone_catches_up_with_one_log_read(self) -> None:
         service, _ = make_service()
         for n in range(50):

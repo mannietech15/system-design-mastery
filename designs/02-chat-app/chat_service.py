@@ -137,7 +137,11 @@ class Phone:
 
     def sync(self, crashes: Callable[[], bool] = lambda: False) -> None:
         """Handle every visible notice. `crashes()` True: the phone dies before acking."""
-        inbox = self._service.inboxes[self.user]
+        # A user gets an inbox when they join their first conversation. Before that there is
+        # nothing to show, and syncing must not create one: anyone could fill memory that way.
+        inbox = self._service.inboxes.get(self.user)
+        if inbox is None:
+            return
         while (notice := inbox.receive()) is not None:
             self.notices += 1
             conversation, seq = notice.id.rsplit("#", 1)

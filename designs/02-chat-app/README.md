@@ -29,12 +29,12 @@ The sequence number and the phone's catch-up logic are this design's own code, b
 
 ## The code
 
-All in [chat_service.py](chat_service.py), 160 lines:
+All in [chat_service.py](chat_service.py), 164 lines:
 
 - [Lines 28 to 34](chat_service.py#L28-L34) put the two chapter folders on the import path and import them. If a chapter fixes a bug, this design gets the fix too.
 - [`send`](chat_service.py#L86-L98): checks the sender is a member, then runs the append through chapter 13's store, keyed by conversation, sender and `client_message_id`. Two phones may pick the same ID, so the sender is part of the key.
 - [`_append`](chat_service.py#L100-L111): the one place a conversation's order is decided: the next sequence number, then one notice per other member.
-- [`Phone.sync`](chat_service.py#L138-L149) and [`_catch_up`](chat_service.py#L151-L160): a notice for a message already on screen is dropped; any other notice triggers one log read from the last message shown, which also fills every gap. The ack comes last, so a crash before it means the notice comes back, never that a message is lost.
+- [`Phone.sync`](chat_service.py#L138-L153) and [`_catch_up`](chat_service.py#L155-L164): a notice for a message already on screen is dropped; any other notice triggers one log read from the last message shown, which also fills every gap. The ack comes last, so a crash before it means the notice comes back, never that a message is lost.
 
 ## Run it
 
