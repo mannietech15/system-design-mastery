@@ -28,8 +28,8 @@ All in [load_balancer.py](load_balancer.py):
 
 - Each strategy is a small class with one method, `choose(backends)`. The `Strategy` protocol lets the `LoadBalancer` take any of them.
 - [`RoundRobin.choose`](load_balancer.py#L52-L57), [`LeastConnections.choose`](load_balancer.py#L67-L68) (one line: `min` by `active / weight`) and [`SmoothWeightedRoundRobin.choose`](load_balancer.py#L78-L84).
-- [`LoadBalancer.acquire`](load_balancer.py#L105-L113) passes *only healthy* backends to the strategy. If none are healthy it raises instead of guessing.
-- [`report_health_check`](load_balancer.py#L121-L132): streak counters, where a pass resets the failure streak and vice versa, so one success between failures keeps a backend in.
+- [`LoadBalancer.acquire`](load_balancer.py#L107-L115) passes *only healthy* backends to the strategy. If none are healthy it raises instead of guessing.
+- [`report_health_check`](load_balancer.py#L123-L134): streak counters, where a pass resets the failure streak and vice versa, so one success between failures keeps a backend in.
 
 ## Run it
 

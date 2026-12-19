@@ -35,8 +35,8 @@ class Backend:
     passed_checks: int = 0  # consecutive
 
     def __post_init__(self) -> None:
-        if self.weight < 1:
-            raise ValueError(f"{self.name}: weight must be >= 1, got {self.weight}")
+        if not isinstance(self.weight, int) or isinstance(self.weight, bool) or self.weight < 1:
+            raise ValueError(f"{self.name}: weight must be an int >= 1, got {self.weight!r}")
 
 
 class Strategy(Protocol):
@@ -92,8 +92,10 @@ class LoadBalancer:
         names = [backend.name for backend in backends]
         if len(set(names)) != len(names):
             raise ValueError(f"backend names must be unique: {names}")
-        if unhealthy_after < 1 or healthy_after < 1:
-            raise ValueError("thresholds must be >= 1")
+        for label, value in (("unhealthy_after", unhealthy_after),
+                             ("healthy_after", healthy_after)):
+            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                raise ValueError(f"{label} must be an int >= 1, got {value!r}")
         self.backends = backends
         self.strategy = strategy
         self.unhealthy_after = unhealthy_after
