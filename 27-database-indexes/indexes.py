@@ -67,7 +67,7 @@ class BufferPool:
 
     def flush(self) -> None:
         """Write every dirty page back, as a database does at a checkpoint."""
-        for page in list(self._cached.keys()):  # a copy: get and put reorder the cache
+        for page in reversed(list(self._cached.keys())):  # oldest first: keeps the LRU order
             self.writes += bool(self._cached.get(page))
             self._cached.put(page, False)
 

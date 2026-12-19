@@ -48,6 +48,21 @@ class BufferPoolTest(unittest.TestCase):
         pool.read("b")
         self.assertEqual(pool.writes, 1)
 
+    def test_flush_keeps_the_order_of_the_pages(self) -> None:
+        # Regression test: flush used to reverse it, so the newest page was evicted first.
+        pool = BufferPool(3)
+        for page in ("a", "b", "c"):
+            pool.write(page)
+        order = list(pool._cached.keys())
+        pool.flush()
+        self.assertEqual(list(pool._cached.keys()), order)
+        self.assertEqual(pool.writes, 3)
+        pool.read("d")  # needs room: "a", the least recently used, is the one to go
+        reads = pool.reads
+        pool.read("c")
+        pool.read("b")
+        self.assertEqual(pool.reads, reads)
+
     def test_flush_writes_each_dirty_page_once(self) -> None:
         pool = BufferPool(4)
         pool.write("a")
