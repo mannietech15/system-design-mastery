@@ -34,6 +34,22 @@ class EstimateTest(unittest.TestCase):
         self.assertEqual(round_to_one_digit(0.042), 0.04)
         self.assertEqual(round_to_one_digit(7), 7)
 
+    def test_halves_round_up_not_to_even(self) -> None:
+        # Regression for #158: Python round() sent 2500 to 2000 but 3500 to 4000.
+        expected = {1500: 2000, 2500: 3000, 3500: 4000, 4500: 5000, 5500: 6000,
+                    6500: 7000, 7500: 8000, 8500: 9000}
+        for value, want in expected.items():
+            with self.subTest(value=value):
+                self.assertEqual(round_to_one_digit(value), want)
+
+    def test_rough_also_rounds_retention_and_peak_factor(self) -> None:
+        short = estimate(Assumptions(1e6, 10, 500, retention_years=2.6, peak_factor=2.6),
+                         rough=True)
+        rounded = estimate(Assumptions(1e6, 10, 500, retention_years=3, peak_factor=3),
+                           rough=True)
+        self.assertEqual(short, rounded)
+
+
     def test_the_rough_estimate_stays_within_the_right_order_of_magnitude(self) -> None:
         exact, rough = estimate(SHORTENER), estimate(SHORTENER, rough=True)
         for name in ("writes_per_second", "reads_per_second", "peak_reads_per_second",

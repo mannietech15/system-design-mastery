@@ -52,7 +52,7 @@ def round_to_one_digit(value: float) -> float:
     if value <= 0:
         return value
     magnitude = 10 ** math.floor(math.log10(value))
-    return round(value / magnitude) * magnitude
+    return math.floor(value / magnitude + 0.5) * magnitude
 
 
 def estimate(assume: Assumptions, rough: bool = False) -> Estimate:
@@ -66,8 +66,9 @@ def estimate(assume: Assumptions, rough: bool = False) -> Estimate:
     writes, ratio = shape(assume.writes_per_day), shape(assume.reads_per_write)
     writes_per_second = writes / day
     reads_per_second = writes_per_second * ratio
-    days_kept = (400 if rough else 365) * assume.retention_years  # 400: easy to multiply
-    return Estimate(writes_per_second, reads_per_second, reads_per_second * assume.peak_factor,
+    days_kept = (400 if rough else 365) * shape(assume.retention_years)  # 400: easy to multiply
+    peak = reads_per_second * shape(assume.peak_factor)
+    return Estimate(writes_per_second, reads_per_second, peak,
                     writes * days_kept * shape(assume.bytes_per_record))
 
 
