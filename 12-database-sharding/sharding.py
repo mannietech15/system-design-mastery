@@ -95,16 +95,18 @@ class ShardedTable:
     def find_by_shard_key(self, value: str) -> tuple[list[dict[str, str]], int]:
         """Rows whose shard key equals `value`, and how many shards were asked (always 1)."""
         shard = self.shards[self.partitioner.shard_for(value)]
-        return [row for row in shard.values() if row[self.shard_key] == value], 1
+        # Copies, like insert(): editing a result must not change a stored row's shard key.
+        return [dict(row) for row in shard.values() if row[self.shard_key] == value], 1
 
     def find_shard_key_range(self, low: str, high: str) -> tuple[list[dict[str, str]], int]:
         """Rows with low <= shard key <= high, and how many shards were asked."""
         asked = self.partitioner.shards_for_range(low, high)
-        rows = [row for index in asked for row in self.shards[index].values()
+        rows = [dict(row) for index in asked for row in self.shards[index].values()
                 if low <= row[self.shard_key] <= high]
         return rows, len(asked)
 
     def find_by_other_column(self, column: str, value: str) -> tuple[list[dict[str, str]], int]:
         """Any other column: the partitioner can't help, so every shard is asked."""
-        rows = [row for shard in self.shards for row in shard.values() if row.get(column) == value]
+        rows = [dict(row) for shard in self.shards for row in shard.values()
+                if row.get(column) == value]
         return rows, len(self.shards)

@@ -61,6 +61,28 @@ class ShardedTableTest(unittest.TestCase):
         self.assertEqual(original, [{"user": "alice", "plan": "free"}])
         self.assertEqual(changed, [])
 
+    def edit_a_result(self, query: str, *args: str) -> ShardedTable:
+        """Inserts one row, runs `query`, and edits the shard key of the row it returned."""
+        table = ShardedTable(HashPartitioner(4), "user")
+        table.insert("order-1", {"user": "ada"})
+        rows, _ = getattr(table, query)(*args)
+        rows[0]["user"] = "bob"
+        return table
+
+    def assert_unchanged(self, table: ShardedTable) -> None:
+        self.assertEqual(table.find_by_shard_key("ada"), ([{"user": "ada"}], 1))
+        self.assertEqual(table.find_by_shard_key("bob"), ([], 1))
+        self.assertEqual(table.find_by_other_column("user", "bob"), ([], 4))
+
+    def test_editing_a_shard_key_lookup_result_does_not_change_the_table(self) -> None:
+        self.assert_unchanged(self.edit_a_result("find_by_shard_key", "ada"))
+
+    def test_editing_a_range_query_result_does_not_change_the_table(self) -> None:
+        self.assert_unchanged(self.edit_a_result("find_shard_key_range", "a", "b"))
+
+    def test_editing_an_other_column_result_does_not_change_the_table(self) -> None:
+        self.assert_unchanged(self.edit_a_result("find_by_other_column", "user", "ada"))
+
     def build(self, partitioner: object, shard_key: str) -> ShardedTable:
         table = ShardedTable(partitioner, shard_key)
         for n in range(200):
