@@ -103,11 +103,24 @@ class GeoIndex:
     def __init__(self, precision: int) -> None:
         _validate_precision(precision)
         self.precision = precision
-        self._cells: dict[str, list[tuple[str, float, float]]] = defaultdict(list)
+        self._cells: dict[str, dict[str, tuple[float, float]]] = defaultdict(dict)
+        self._cell_by_name: dict[str, str] = {}
         self.examined = 0  # candidates distance-checked by the last search
 
     def add(self, name: str, lat: float, lon: float) -> None:
-        self._cells[encode(lat, lon, self.precision)].append((name, lat, lon))
+        """Add a place or move it. Validate first so a bad move keeps the old point."""
+        cell = encode(lat, lon, self.precision)
+        if name in self._cell_by_name and self._cell_by_name[name] != cell:
+            self.remove(name)
+        self._cells[cell][name] = (lat, lon)
+        self._cell_by_name[name] = cell
+
+    def remove(self, name: str) -> None:
+        """Remove a place, raising KeyError if the name is unknown."""
+        cell = self._cell_by_name.pop(name)
+        del self._cells[cell][name]
+        if not self._cells[cell]:
+            del self._cells[cell]
 
     def nearby(self, lat: float, lon: float, radius_km: float,
                include_neighbours: bool = True) -> set[str]:
@@ -116,7 +129,7 @@ class GeoIndex:
             raise ValueError(f"radius_km must be a finite number >= 0, got {radius_km!r}")
         cell = encode(lat, lon, self.precision)
         cells = [cell] + (neighbours(cell) if include_neighbours else [])
-        candidates = [point for c in cells for point in self._cells.get(c, [])]
+        candidates = [point for c in cells for point in self._cells.get(c, {}).items()]
         self.examined = len(candidates)
-        return {name for name, p_lat, p_lon in candidates
+        return {name for name, (p_lat, p_lon) in candidates
                 if haversine_km(lat, lon, p_lat, p_lon) <= radius_km}

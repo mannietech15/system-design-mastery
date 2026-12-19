@@ -68,6 +68,44 @@ class DistanceTest(unittest.TestCase):
 
 
 class GeoIndexTest(unittest.TestCase):
+    def test_move_within_one_cell_replaces_the_old_point(self) -> None:
+        index = GeoIndex(5)
+        old, new = (51.50, -0.12), (51.501, -0.12)
+        self.assertEqual(encode(*old, 5), encode(*new, 5))
+        index.add("driver", *old)
+        index.add("driver", *new)
+        self.assertEqual(index.nearby(*old, 0), set())
+        self.assertEqual(index.nearby(*new, 0), {"driver"})
+        self.assertEqual(index.examined, 1)
+
+    def test_move_to_another_cell_drops_the_empty_cell(self) -> None:
+        index = GeoIndex(5)
+        london, paris = (51.50, -0.12), (48.85, 2.35)
+        index.add("driver", *london)
+        index.add("driver", *paris)
+        self.assertEqual(index.nearby(*london, 1), set())
+        self.assertNotIn(encode(*london, 5), index._cells)
+        self.assertEqual(index.nearby(*paris, 1), {"driver"})
+        index.remove("driver")
+        self.assertEqual(index.nearby(*paris, 1), set())
+        self.assertFalse(index._cells)
+
+    def test_remove_keeps_other_places_in_the_same_cell(self) -> None:
+        index = GeoIndex(5)
+        index.add("one", 0, 0)
+        index.add("two", 0, 0)
+        index.remove("one")
+        with self.assertRaises(KeyError):
+            index.remove("one")
+        self.assertEqual(index.nearby(0, 0, 0), {"two"})
+
+    def test_invalid_move_keeps_the_previous_location(self) -> None:
+        index = GeoIndex(5)
+        index.add("driver", 0, 0)
+        with self.assertRaises(ValueError):
+            index.add("driver", 91, 0)
+        self.assertEqual(index.nearby(0, 0, 0), {"driver"})
+
     def test_nine_cell_search_matches_brute_force(self) -> None:
         rng = random.Random(2)
         index, points = GeoIndex(6), []
