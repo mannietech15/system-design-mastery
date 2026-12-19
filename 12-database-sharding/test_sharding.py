@@ -7,6 +7,10 @@ import unittest
 from sharding import HashPartitioner, RangePartitioner, ShardedTable
 
 
+def range_partitioner_boundaries(table: ShardedTable) -> list[str]:
+    return table.partitioner.boundaries
+
+
 def key(n: int) -> str:
     return f"k{n:05d}"
 
@@ -27,6 +31,18 @@ class RangePartitionerTest(unittest.TestCase):
         ranges = RangePartitioner([key(100), key(200)])
         self.assertEqual({ranges.shard_for(key(n)) for n in range(300, 400)}, {2})
 
+    def test_mutating_the_callers_list_does_not_move_shards(self) -> None:
+        # Regression for #143: boundaries was aliased, so appending to it broke inserts.
+        bounds = ["b", "m"]
+        table = ShardedTable(RangePartitioner(bounds), "k")
+        bounds.append("z")
+        table.insert("1", {"k": "zz"})  # IndexError before the copy
+        self.assertEqual(range_partitioner_boundaries(table), ["b", "m"])
+
+    def test_an_inverted_range_touches_no_shard(self) -> None:
+        self.assertEqual(self.ranges.shards_for_range("z", "a"), [])
+
+
     def test_boundaries_must_be_sorted_and_unique(self) -> None:
         for bad in (["m", "b"], ["b", "b"]):
             with self.assertRaises(ValueError):
@@ -43,6 +59,16 @@ class HashPartitionerTest(unittest.TestCase):
 
     def test_every_range_query_asks_every_shard(self) -> None:
         self.assertEqual(HashPartitioner(4).shards_for_range("a", "b"), [0, 1, 2, 3])
+
+    def test_non_integer_shard_count_is_refused(self) -> None:
+        for bad in (2.5, True, float("nan")):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    HashPartitioner(bad)
+
+    def test_an_inverted_range_touches_no_shard(self) -> None:
+        self.assertEqual(HashPartitioner(4).shards_for_range("z", "a"), [])
+
 
     def test_bad_shard_count_raises(self) -> None:
         with self.assertRaises(ValueError):

@@ -43,7 +43,7 @@ class RangePartitioner:
     def __init__(self, boundaries: list[str]) -> None:
         if boundaries != sorted(set(boundaries)):
             raise ValueError("boundaries must be sorted and unique")
-        self.boundaries = boundaries
+        self.boundaries = list(boundaries)  # copy: a caller must not be able to move shards
         self.shard_count = len(boundaries) + 1
 
     def shard_for(self, key: str) -> int:
@@ -56,8 +56,8 @@ class RangePartitioner:
 
 class HashPartitioner:
     def __init__(self, shard_count: int) -> None:
-        if shard_count < 1:
-            raise ValueError(f"shard_count must be >= 1, got {shard_count}")
+        if isinstance(shard_count, bool) or not isinstance(shard_count, int) or shard_count < 1:
+            raise ValueError(f"shard_count must be an int >= 1, got {shard_count!r}")
         self.shard_count = shard_count
 
     def shard_for(self, key: str) -> int:
@@ -65,6 +65,8 @@ class HashPartitioner:
 
     def shards_for_range(self, low: str, high: str) -> list[int]:
         # Hashing scatters neighbours, so any key in the range could be anywhere: ask everyone.
+        if low > high:
+            return []  # an empty range matches no key, so no shard is asked
         return list(range(self.shard_count))
 
 
