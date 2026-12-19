@@ -41,7 +41,7 @@ class QuestionBankTest(unittest.TestCase):
 
 
 class QuizRunTest(unittest.TestCase):
-    def play(self, selection: str, right: bool) -> tuple[int, int]:
+    def play(self, selection: str | list[str], right: bool) -> tuple[int, int]:
         pending: list[str] = []
 
         def say(text: str) -> None:
@@ -56,6 +56,26 @@ class QuizRunTest(unittest.TestCase):
     def test_all_right_scores_full_marks(self) -> None:
         self.assertEqual(self.play("03", right=True), (4, 4))
 
+    def test_two_chapters_asks_both_without_duplicates(self) -> None:
+        asked: list[str] = []
+        pending: list[str] = []
+
+        def say(text: str) -> None:
+            if text.startswith("\n["):
+                chapter, prompt = text[2:].split("] ", 1)
+                asked.append(chapter)
+                question = next(q for q in quiz.QUESTIONS if q[1] == prompt)
+                pending.append(quiz.LETTERS[question[3]])
+
+        score = quiz.run(
+            ["03", "05"], random.Random(1), ask_input=lambda _: pending.pop(0), say=say
+        )
+        self.assertEqual(score, (8, 8))
+        self.assertEqual(Counter(asked), {"03": 4, "05": 4})
+
+    def test_repeated_chapter_is_asked_once(self) -> None:
+        self.assertEqual(self.play(["03", "03"], right=True), (4, 4))
+
     def test_all_wrong_scores_zero(self) -> None:
         self.assertEqual(self.play("all", right=False), (0, len(quiz.QUESTIONS)))
 
@@ -63,8 +83,10 @@ class QuizRunTest(unittest.TestCase):
         self.assertEqual(self.play("random", right=True), (10, 10))
 
     def test_unknown_chapter_raises(self) -> None:
-        with self.assertRaises(ValueError):
-            quiz.run("99", random.Random(1))
+        for selection in ("99", ["03", "99"], []):
+            with self.subTest(selection=selection):
+                with self.assertRaises(ValueError):
+                    quiz.run(selection, random.Random(1))
 
 
 class QuizCliTest(unittest.TestCase):
@@ -78,17 +100,33 @@ class QuizCliTest(unittest.TestCase):
                             quiz.main()
                 self.assertEqual(ctx.exception.code, 0)
                 self.assertIn("python quiz.py", buf.getvalue())
+                self.assertIn("python quiz.py 03 05", buf.getvalue())
 
     def test_unknown_argument_mentions_help_and_exits_nonzero(self) -> None:
-        for arg in ("--unknown", "99"):
-            with self.subTest(arg=arg):
+        for args in (["--unknown"], ["99"], ["03", "nonsense"], ["3", "99"]):
+            with self.subTest(args=args):
                 buf = io.StringIO()
-                with mock.patch.object(sys, "argv", ["quiz.py", arg]):
+                with mock.patch.object(sys, "argv", ["quiz.py", *args]):
                     with contextlib.redirect_stdout(buf):
                         with self.assertRaises(SystemExit) as ctx:
                             quiz.main()
-                self.assertNotEqual(ctx.exception.code, 0)
+                self.assertEqual(ctx.exception.code, 2)
                 self.assertIn("--help", buf.getvalue())
+
+    def test_single_and_multiple_chapter_arguments(self) -> None:
+        cases = [
+            (["quiz.py"], "random"),
+            (["quiz.py", "3"], ["03"]),
+            (["quiz.py", "all"], "all"),
+            (["quiz.py", "3", "5"], ["03", "05"]),
+            (["quiz.py", "3", "3"], ["03", "03"]),
+        ]
+        for argv, expected in cases:
+            with self.subTest(argv=argv):
+                with mock.patch.object(sys, "argv", argv):
+                    with mock.patch.object(quiz, "run") as run_mock:
+                        quiz.main()
+                self.assertEqual(run_mock.call_args.args[0], expected)
 
 
 if __name__ == "__main__":
