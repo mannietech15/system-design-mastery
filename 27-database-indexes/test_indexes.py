@@ -128,6 +128,16 @@ class BTreeTest(unittest.TestCase):
                                  list(range(max(low, 0), min(high, 200))))
         self.assertEqual(list(btree().range(0, 10)), [])
 
+    def test_range_refuses_writes_between_yields(self) -> None:
+        for key in (-0.5, 0):
+            with self.subTest(key=key):
+                tree = btree(range(20), page_size=4)
+                rows = tree.range(0, 1)
+                self.assertEqual(next(rows), (0, "row 0"))
+                tree.put(key, "new")
+                with self.assertRaisesRegex(RuntimeError, "changed during range scan"):
+                    next(rows)
+
     def test_a_lookup_reads_one_page_per_level(self) -> None:
         tree = btree(shuffled(1000), page_size=10)
         tree.pool = BufferPool(50)

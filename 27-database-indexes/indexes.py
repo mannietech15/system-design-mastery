@@ -90,6 +90,7 @@ class BTree:
         self.page_size = page_size  # most keys one page holds
         self.root = _Page([], [], [])
         self.height = self.pages = 1
+        self._version = 0
 
     def put(self, key: Any, value: Any) -> None:
         split = self._insert(self.root, key, value)
@@ -97,6 +98,7 @@ class BTree:
             self.root = _Page([split[0]], [], [self.root, split[1]])
             self.height, self.pages = self.height + 1, self.pages + 1
             self.pool.write(self.root)
+        self._version += 1
 
     def _insert(self, page: _Page, key: Any, value: Any) -> tuple[Any, _Page] | None:
         """Insert below `page`. If it had to split, return (first key on the right, new page)."""
@@ -148,6 +150,7 @@ class BTree:
 
     def range(self, low: Any, high: Any) -> Iterator[tuple[Any, Any]]:
         """Every (key, value) with low <= key < high, in order: find `low`, then walk right."""
+        version = self._version
         leaf: _Page | None = self._leaf_for(low)
         at = bisect_left(leaf.keys, low)
         while leaf is not None:
@@ -155,6 +158,10 @@ class BTree:
                 if key >= high:
                     return
                 yield key, value
+                # PostgreSQL keeps scans consistent with snapshots (MVCC):
+                # https://www.postgresql.org/docs/current/mvcc-intro.html
+                if self._version != version:
+                    raise RuntimeError("B-tree changed during range scan")
             leaf, at = leaf.next, 0
             if leaf is not None:
                 self.pool.read(leaf)
