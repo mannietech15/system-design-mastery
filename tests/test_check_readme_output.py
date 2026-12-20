@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,33 +51,42 @@ class CheckChapterTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("demo failed", problems[0])
 
-    def test_main_continues_after_a_crashing_demo(self) -> None:
+    def test_main_reports_parallel_checks_in_order_even_after_failures(self) -> None:
         second = Path(self.temp.name) / "03-example"
-        second.mkdir()
-        (second / "demo.py").touch()
-        (second / "README.md").write_text(
-            "<!-- demo-output:start -->\n"
-            "```text\nexpected\n```\n"
-            "<!-- demo-output:end -->\n",
-            encoding="utf-8",
-        )
+        third = Path(self.temp.name) / "04-example"
+        for chapter in (second, third):
+            chapter.mkdir()
+            (chapter / "demo.py").touch()
+            (chapter / "README.md").write_bytes((self.chapter / "README.md").read_bytes())
+
+        # Keep the first demo waiting until the other worker has reached the third.
+        reached_third = Event()
+
+        def demo(chapter: Path) -> str:
+            if chapter == self.chapter:
+                self.assertTrue(reached_third.wait(timeout=5))
+                raise RuntimeError("boom")
+            if chapter == second:
+                raise check_readme_output.subprocess.TimeoutExpired("python demo.py", 60)
+            reached_third.set()
+            return "expected\n"
 
         output = io.StringIO()
         with (
             patch.object(check_readme_output, "REPO_ROOT", Path(self.temp.name)),
-            patch.object(
-                check_readme_output,
-                "run_demo",
-                side_effect=[RuntimeError("boom"), "expected\n"],
-            ),
+            patch.object(check_readme_output.os, "cpu_count", return_value=4),
+            patch.object(check_readme_output, "run_demo", side_effect=demo),
             redirect_stdout(output),
         ):
             result = check_readme_output.main()
 
         self.assertEqual(result, 1)
-        self.assertIn("FAIL  02-example", output.getvalue())
-        self.assertIn("ok    03-example", output.getvalue())
-        self.assertIn("2 chapter(s)", output.getvalue())
+        self.assertEqual(output.getvalue().splitlines()[:3], [
+            "FAIL  02-example", "FAIL  03-example", "ok    04-example",
+        ])
+        self.assertIn("02-example: demo failed: boom", output.getvalue())
+        self.assertIn("03-example: demo failed:", output.getvalue())
+        self.assertIn("3 chapter(s) and design(s) checked, 2 problem(s)", output.getvalue())
 
 
 if __name__ == "__main__":

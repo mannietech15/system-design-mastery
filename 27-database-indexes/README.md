@@ -32,13 +32,13 @@ The catch moves to reads: a key might be in any of the files. Each file therefor
 
 ## The code
 
-All in [indexes.py](indexes.py). It's longer than most chapters (234 lines), because the lesson is the contrast between two structures:
+All in [indexes.py](indexes.py). It's longer than most chapters (249 lines), because the lesson is the contrast between two structures:
 
 - [`BufferPool`](indexes.py#L44-L72) counts disk trips. It's [chapter 02](../02-lru-cache/)'s LRU cache with one flag per page: is it dirty? A dirty page costs a write only when it's evicted ([line 65](indexes.py#L65)), so 50 changes to a page that stays in memory cost one write. Flushing writes each dirty page once without changing which page gets evicted next.
 - [`BTree._insert`](indexes.py#L103-L121) walks down to the leaf, changes it, and lets splits travel back up. [`BTree._split`](indexes.py#L123-L136) halves a full page. When the split reaches the root, [`BTree.put`](indexes.py#L95-L101) adds a level: a B-tree grows at the top, which is why every leaf is always at the same depth.
 - [`BTree.range`](indexes.py#L151-L167) finds the first key, then follows the links between leaves. Sorted order is what makes `BETWEEN` and `ORDER BY` cheap.
-- [`LSMTree.flush`](indexes.py#L204-L219) writes the memtable as a new file. When a level holds `fanout` files, it merges them into one on the next level, oldest first, so newer values win ([line 215](indexes.py#L215)).
-- [`LSMTree.get`](indexes.py#L224-L237) looks from newest to oldest and stops at the first match. [Line 229](indexes.py#L229) is where a Bloom filter saves a disk read.
+- [`LSMTree.flush`](indexes.py#L212-L227) writes the memtable as a new file. When a level holds `fanout` files, it merges them into one on the next level, oldest first, so newer values win ([line 223](indexes.py#L223)).
+- [`LSMTree.get`](indexes.py#L232-L245) looks from newest to oldest and stops at the first match. [Line 237](indexes.py#L237) is where a Bloom filter saves a disk read.
 
 ## Run it
 

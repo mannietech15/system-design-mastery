@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -76,11 +77,14 @@ def main() -> int:
         for path in sorted(base.iterdir()) if path.is_dir() and CHAPTER_PATTERN.match(path.name)
     ]
     problems: list[str] = []
-    for chapter in chapters:
-        chapter_problems = check_chapter(chapter)
-        name = chapter.relative_to(REPO_ROOT).as_posix()
-        print(f"{'FAIL' if chapter_problems else 'ok  '}  {name}")
-        problems.extend(chapter_problems)
+    # Leave room for other work so the demos don't compete for their 60-second timeout.
+    workers = min(4, max(1, (os.cpu_count() or 1) // 2))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        # map yields results in chapter order even if a later demo finishes first.
+        for chapter, chapter_problems in zip(chapters, pool.map(check_chapter, chapters)):
+            name = chapter.relative_to(REPO_ROOT).as_posix()
+            print(f"{'FAIL' if chapter_problems else 'ok  '}  {name}")
+            problems.extend(chapter_problems)
     for problem in problems:
         print("\n" + problem)
     print(f"\n{len(chapters)} chapter(s) and design(s) checked, {len(problems)} problem(s).")

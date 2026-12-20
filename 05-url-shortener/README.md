@@ -30,8 +30,8 @@ All in [url_shortener.py](url_shortener.py):
 - [`encode_base62` / `decode_base62`](url_shortener.py#L36-L57): repeated `divmod` by 62, and back.
 - [Line 29](url_shortener.py#L29) imports chapter 02's cache by adding its folder to the import path. Copying the code would mean two caches to fix when one has a bug.
 - [`RandomCodes.next_code`](url_shortener.py#L85-L99): retries on collision instead of overwriting. Overwriting would silently send someone else's link to your URL.
-- [`shorten`](url_shortener.py#L122-L127) refuses anything that isn't an `http(s)://` link to a site, whatever the case of the scheme ([`is_web_url`](url_shortener.py#L102-L112)). A shortener that accepts `javascript:` links lets attackers hide a script behind an innocent-looking URL.
-- [`resolve`](url_shortener.py#L129-L139): cache first, then the store, then fill the cache.
+- [`shorten`](url_shortener.py#L126-L131) refuses anything that isn't an `http(s)://` link to a site, whatever the case of the scheme ([`is_web_url`](url_shortener.py#L102-L116)). A shortener that accepts `javascript:` links lets attackers hide a script behind an innocent-looking URL.
+- [`resolve`](url_shortener.py#L133-L143): cache first, then the store, then fill the cache.
 
 ## Run it
 

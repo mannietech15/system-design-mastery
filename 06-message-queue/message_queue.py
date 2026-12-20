@@ -42,14 +42,16 @@ class Message:
 class Queue:
     def __init__(self, name: str, visibility_timeout: float, max_receives: int | None = None,
                  dead_letter: Queue | None = None, clock: Clock = time.monotonic) -> None:
-        # `not x > 0` so NaN fails too: nan <= 0 is False, and a nan timeout would hide every
-        # message forever (or hand the same one to two consumers at once).
-        if not visibility_timeout > 0:
-            raise ValueError(f"visibility_timeout must be > 0, got {visibility_timeout}")
+        # `not 0 < x < inf` so NaN fails too. A nan or infinite timeout hides a message forever,
+        # so a crashed worker's message would never be handed out again.
+        if not 0 < visibility_timeout < float("inf"):
+            raise ValueError(f"visibility_timeout must be finite and > 0, got {visibility_timeout}")
         if (max_receives is None) != (dead_letter is None):
             raise ValueError("max_receives and dead_letter must be set together")
-        if max_receives is not None and not max_receives >= 1:
-            raise ValueError(f"max_receives must be >= 1, got {max_receives}")
+        # A count of tries is a whole number; bool is an int, so reject it explicitly.
+        if max_receives is not None and (not isinstance(max_receives, int)
+                                         or isinstance(max_receives, bool) or max_receives < 1):
+            raise ValueError(f"max_receives must be a whole number >= 1, got {max_receives!r}")
         self.name = name
         self.visibility_timeout = visibility_timeout
         self.max_receives = max_receives

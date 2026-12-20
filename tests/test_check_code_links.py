@@ -24,7 +24,7 @@ class CodeLinksTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
-    def test_valid_links_pass_and_plain_line_links_are_ignored(self) -> None:
+    def test_valid_name_and_line_links_pass(self) -> None:
         self.write(
             "ch/mod.py",
             "class Service:\n"
@@ -36,6 +36,46 @@ class CodeLinksTest(unittest.TestCase):
             "- [`Service(debug=True)`](mod.py#L1-L3)\n"
             "- [`Service.handle`](mod.py#L2-L3) and [`handle`](mod.py#L2)\n"
             "- see [line 3](mod.py#L3)\n",
+        )
+        self.assertEqual(check_code_links.broken_links(self.root), [])
+
+    def test_matching_line_and_range_labels_pass(self) -> None:
+        self.write("ch/mod.py", "pass\n" * 5)
+        self.write(
+            "ch/README.md",
+            "[Line 2](mod.py#L2), [lines 2-4](mod.py#L2-L4), [Lines 3 to 5](mod.py#L3-L5)\n",
+        )
+        self.assertEqual(check_code_links.broken_links(self.root), [])
+
+    def test_reports_the_link_and_location_for_stale_line_labels(self) -> None:
+        self.write("ch/mod.py", "pass\n" * 100)
+        for link in (
+            "[line 80](mod.py#L85)",
+            "[lines 72-76](mod.py#L72-L77)",
+            "[Lines 36 to 40](mod.py#L35-L40)",
+            "[line 2](mod.py#L2-L4)",
+            "[lines 2-4](mod.py#L2)",
+        ):
+            with self.subTest(link=link):
+                self.write("ch/README.md", f"# Intro\nSee {link}.\n")
+                problems = check_code_links.broken_links(self.root)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("ch/README.md:2", problems[0])
+                self.assertIn(link, problems[0])
+
+    def test_matching_numbers_still_need_an_in_bounds_target(self) -> None:
+        self.write("ch/mod.py", "pass\n")
+        self.write("ch/README.md", "[lines 1-2](mod.py#L1-L2)\n[line 3](missing.py#L3)\n")
+        problems = check_code_links.broken_links(self.root)
+        self.assertEqual(len(problems), 2)
+        self.assertIn("out of range", problems[0])
+        self.assertIn("file not found", problems[1])
+
+    def test_ignores_examples_remote_urls_and_free_form_labels(self) -> None:
+        self.write(
+            "ch/README.md",
+            "~~~md\n[line 3](missing.py#L5)\n~~~\n"
+            "[line 3](https://example.org/mod.py#L5) and [see line 3](mod.py#L5)\n",
         )
         self.assertEqual(check_code_links.broken_links(self.root), [])
 
@@ -174,6 +214,39 @@ class CodeLinksTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("ch/README.md:5", problems[0])
         self.assertIn("[`real`](mod.py#L2)", problems[0])
+
+    def test_exact_file_lengths_count_blank_lines_and_the_last_line(self) -> None:
+        self.write("ch/mod.py", "x = 1\n\ny = 2")
+        self.write(
+            "ch/README.md",
+            "All in [mod.py](mod.py), 3 lines:\n"
+            "All in [mod.py](mod.py). It's longer than most chapters (3 lines).\n"
+            "See [mod.py](mod.py) or [another.py](another.py).\n"
+            "All in [mod.py](mod.py), ~20 lines.\n"
+            "See [remote](https://example.org/mod.py), 12 lines.\n"
+            "~~~md\n[missing.py](missing.py), 12 lines.\n~~~\n"
+            "See [mod.py](mod.py). The example below is short (12 lines).\n"
+            "In [mod.py](mod.py), 12 lines changed in this release.\n"
+            "See [mod.py](mod.py) for the example below (12 lines).\n"
+            "See [mod.py](mod.py) and [their guide](guide.md) (12 lines).\n",
+        )
+        self.assertEqual(check_code_links.broken_links(self.root), [])
+
+    def test_reports_stale_file_lengths(self) -> None:
+        self.write("ch/mod.py", "pass\n" * 10)
+        for description in (
+            ", 12 lines:",
+            " (12 lines)",
+            ". It's longer than most chapters (12 lines).",
+        ):
+            with self.subTest(description=description):
+                self.write("ch/README.md", f"# Code\nAll in [mod.py](mod.py){description}\n")
+                problems = check_code_links.broken_links(self.root)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("ch/README.md:2", problems[0])
+                self.assertIn("mod.py", problems[0])
+                self.assertIn("12", problems[0])
+                self.assertIn("10", problems[0])
 
     def test_the_repo_itself_passes(self) -> None:
         self.assertEqual(check_code_links.broken_links(ROOT), [])

@@ -28,6 +28,16 @@ class TokenizeTest(unittest.TestCase):
         self.assertEqual(tokenize("كِتَاب, ที่"), ["كِتَاب", "ที่"])
         self.assertEqual(tokenize("I \u2764\ufe0f shoes"), ["i", "shoes"])  # an emoji's mark
 
+    def test_a_joiner_inside_a_word_keeps_it_whole(self) -> None:
+        word = "\u0645\u06cc\u200c\u0631\u0648\u0645"  # Persian "I go", one word
+        self.assertEqual(tokenize(word), [word])
+        self.assertEqual(tokenize("a\u200db"), ["a\u200db"])
+
+    def test_a_joiner_at_the_edge_of_a_word_or_alone_is_dropped(self) -> None:
+        self.assertEqual(tokenize("\u200cabc\u200c def\u200d\u200c"), ["abc", "def"])
+        self.assertEqual(tokenize("abc \u200c \u200d def"), ["abc", "def"])
+        self.assertEqual(tokenize("\u200c"), [])
+
     def test_lowercases_splits_and_drops_stop_words(self) -> None:
         self.assertEqual(tokenize("The Red-Shoes, for RUNNING!"), ["red", "shoes", "running"])
 

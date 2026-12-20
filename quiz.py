@@ -2,6 +2,7 @@
 
     python quiz.py          10 random questions from all chapters
     python quiz.py 03       every question for chapter 03
+    python quiz.py 03 05    every question for chapters 03 and 05
     python quiz.py all      every question, shuffled
 
 Type the letter of your answer. After each question you see whether you were right, why,
@@ -12,8 +13,8 @@ from __future__ import annotations
 
 import random
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "quiz"))
 from questions import QUESTIONS, Q  # noqa: E402
@@ -43,14 +44,24 @@ def ask(question: Q, ask_input: Callable[[str], str], say: Callable[[str], None]
     return correct
 
 
-def run(selection: str, rng: random.Random, ask_input: Callable[[str], str] = input,
+def run(selection: str | Sequence[str], rng: random.Random, ask_input: Callable[[str], str] = input,
         say: Callable[[str], None] = print) -> tuple[int, int]:
     if selection == "random":
         chosen = rng.sample(QUESTIONS, 10)
+    elif selection == "all":
+        chosen = list(QUESTIONS)
+        rng.shuffle(chosen)
     else:
-        chosen = [q for q in QUESTIONS if selection == "all" or q[0] == selection]
-        if not chosen:
-            raise ValueError(f"no questions for chapter {selection!r}")
+        chapters = [selection] if isinstance(selection, str) else list(selection)
+        if not chapters:
+            raise ValueError("no chapters selected")
+        known = {q[0] for q in QUESTIONS}
+        wanted: set[str] = set()
+        for chapter in chapters:
+            if chapter not in known:
+                raise ValueError(f"no questions for chapter {chapter!r}")
+            wanted.add(chapter)
+        chosen = [q for q in QUESTIONS if q[0] in wanted]
         rng.shuffle(chosen)
     score = sum(ask(question, ask_input, say) for question in chosen)
     say(f"\nScore: {score} / {len(chosen)}")
@@ -58,11 +69,16 @@ def run(selection: str, rng: random.Random, ask_input: Callable[[str], str] = in
 
 
 def main() -> None:
-    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+    args = sys.argv[1:]
+    if any(arg in ("-h", "--help") for arg in args):
         print(__doc__.strip())
         sys.exit(0)
-    selection = sys.argv[1].zfill(2) if len(sys.argv) > 1 and sys.argv[1] != "all" else (
-        "all" if len(sys.argv) > 1 else "random")
+    if not args:
+        selection: str | list[str] = "random"
+    elif args == ["all"]:
+        selection = "all"
+    else:
+        selection = [arg.zfill(2) if arg.isdigit() else arg for arg in args]
     try:
         run(selection, random.Random())
     except (KeyboardInterrupt, EOFError):
