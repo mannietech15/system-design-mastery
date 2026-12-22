@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -83,6 +84,13 @@ def render(lines: list[str]) -> str:
             + "\n</svg>\n")
 
 
+def render_chapter(chapter: Path) -> tuple[str | None, str | None]:
+    try:
+        return render(demo_output(chapter)), None
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, RuntimeError) as exc:
+        return None, f"{chapter.relative_to(REPO).as_posix()}: demo failed: {exc}"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args in (["-h"], ["--help"]):
@@ -94,21 +102,31 @@ def main(argv: list[str] | None = None) -> int:
     check = args == ["--check"]
     OUT.mkdir(parents=True, exist_ok=True)
     stale = []
+    failed = []
     # Chapters at the top level, then the end-to-end designs, which record the same way.
     folders = [p for base in (REPO, REPO / "designs") if base.is_dir()
                for p in sorted(base.iterdir()) if p.is_dir() and re.match(r"^\d{2}-", p.name)]
-    for chapter in folders:
-        svg = render(demo_output(chapter))
-        target = OUT / f"{chapter.relative_to(REPO).as_posix()}.svg"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if check:
-            if not target.exists() or target.read_text(encoding="utf-8") != svg:
-                stale.append(target.relative_to(OUT).as_posix())
-        else:
-            target.write_text(svg, encoding="utf-8")
-            print(f"wrote {target.relative_to(REPO)}")
+    # Leave room for other work so the demos don't compete for their 120-second timeout.
+    workers = min(4, max(1, (os.cpu_count() or 1) // 2))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        # map yields results in chapter order even if a later demo finishes first.
+        for chapter, (svg, error) in zip(folders, pool.map(render_chapter, folders)):
+            if error is not None or svg is None:
+                failed.append(error or f"{chapter.relative_to(REPO).as_posix()}: demo failed")
+                continue
+            target = OUT / f"{chapter.relative_to(REPO).as_posix()}.svg"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if check:
+                if not target.exists() or target.read_text(encoding="utf-8") != svg:
+                    stale.append(target.relative_to(OUT).as_posix())
+            else:
+                target.write_text(svg, encoding="utf-8")
+                print(f"wrote {target.relative_to(REPO)}")
+    for message in failed:
+        print(message, file=sys.stderr)
     if stale:
         print("out of date (run python scripts/make_terminal_svg.py):", ", ".join(stale))
+    if failed or stale:
         return 1
     if check:
         print("all terminal SVGs match a real run")
