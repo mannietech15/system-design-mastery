@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -84,9 +85,11 @@ def main() -> int:
         path for base in (REPO_ROOT, REPO_ROOT / "designs") if base.is_dir()
         for path in sorted(base.iterdir()) if path.is_dir() and FOLDER.match(path.name)
     ]
+    workers = min(4, max(1, (os.cpu_count() or 1) // 2))
     total, problems = 0, []
-    for folder in folders:
-        count, folder_problems = check_folder(folder)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(check_folder, folders))
+    for folder, (count, folder_problems) in zip(folders, results):
         total += count
         status = "FAIL" if folder_problems else ("ok  " if count else "none")
         print(f"{status}  {folder.relative_to(REPO_ROOT).as_posix()} ({count})")

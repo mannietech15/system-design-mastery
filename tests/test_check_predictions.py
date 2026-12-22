@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -91,6 +94,74 @@ class CheckFolderTest(unittest.TestCase):
         self.assertIn("02-example: B:", problems[0])
         self.assertIn("timed out", problems[0])
         self.assertEqual(run.call_count, 2)
+
+
+class CheckPredictionsParallelTests(unittest.TestCase):
+
+    def _make_fake_root(self, names: tuple[str, ...]) -> tuple[tempfile.TemporaryDirectory, Path]:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        for name in names:
+            (root / name).mkdir()
+        return tmp, root
+
+    def test_preserves_sorted_output_and_problem_order(self) -> None:
+        _, root = self._make_fake_root(("01-slow", "02-fast", "03-none"))
+
+        def fake_check(folder: Path) -> tuple[int, list[str]]:
+            if folder.name == "01-slow":
+                time.sleep(0.08)
+                return 2, ["01-slow problem"]
+            if folder.name == "02-fast":
+                return 1, ["02-fast problem"]
+            return 0, []
+
+        buf = io.StringIO()
+        with (
+            patch.object(check_predictions, "REPO_ROOT", root),
+            patch.object(check_predictions, "check_folder", side_effect=fake_check),
+            redirect_stdout(buf),
+        ):
+            code = check_predictions.main()
+
+        self.assertEqual(code, 1)
+        lines = [line for line in buf.getvalue().splitlines() if line]
+        self.assertEqual(lines[:3], ["FAIL  01-slow (2)", "FAIL  02-fast (1)", "none  03-none (0)"])
+        self.assertEqual(lines[3:5], ["01-slow problem", "02-fast problem"])
+        self.assertEqual(lines[-1], "3 experiment(s) checked, 2 problem(s).")
+
+    def test_returns_zero_when_all_pass(self) -> None:
+        _, root = self._make_fake_root(("01-alpha", "02-beta"))
+
+        buf = io.StringIO()
+        with (
+            patch.object(check_predictions, "REPO_ROOT", root),
+            patch.object(check_predictions, "check_folder", return_value=(1, [])),
+            redirect_stdout(buf),
+        ):
+            code = check_predictions.main()
+
+        self.assertEqual(code, 0)
+        self.assertIn("2 experiment(s) checked, 0 problem(s).", buf.getvalue())
+
+    def test_worker_count_matches_cap(self) -> None:
+        _, root = self._make_fake_root(("01-alpha",))
+
+        for cpus, expected in ((1, 1), (2, 1), (4, 2), (6, 3), (8, 4), (28, 4)):
+            with (
+                patch.object(check_predictions, "REPO_ROOT", root),
+                patch.object(check_predictions, "check_folder", return_value=(0, [])),
+                patch.object(check_predictions.os, "cpu_count", return_value=cpus),
+                patch.object(
+                    check_predictions,
+                    "ThreadPoolExecutor",
+                    wraps=check_predictions.ThreadPoolExecutor,
+                ) as executor_cls,
+                redirect_stdout(io.StringIO()),
+            ):
+                check_predictions.main()
+            executor_cls.assert_called_once_with(max_workers=expected)
 
 
 if __name__ == "__main__":
