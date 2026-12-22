@@ -30,7 +30,7 @@ All in [geohash.py](geohash.py):
 - [`haversine_km`](geohash.py#L94-L99): the real distance along the Earth's surface, used to filter candidates exactly.
 - [`GeoIndex.add`](geohash.py#L110-L116) keeps one location per name. A second dictionary maps each name to its cell so moving a driver never requires searching all the cells.
 - [`GeoIndex.remove`](geohash.py#L118-L123) drops a place and deletes its cell if empty. An unknown name raises `KeyError`.
-- [`GeoIndex.nearby`](geohash.py#L125-L135) searches the cell and its neighbours, then checks the exact distance. `include_neighbours=False` exists to demonstrate the bug.
+- [`GeoIndex.nearby`](geohash.py#L125-L143) searches the cell and its neighbours, then checks the exact distance. It raises `ValueError` if the radius is larger than the cell at that latitude, rather than silently missing points. `include_neighbours=False` exists to demonstrate the bug.
 
 ## Run it
 
