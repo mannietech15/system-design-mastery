@@ -32,8 +32,8 @@ All in [replication.py](replication.py):
 
 - [`Replica.lsn_at`](replication.py#L46-L49): how much of the log a replica has by a given time. Entries arrive in order ([line 73](replication.py#L73)), so it's a binary search over arrival times.
 - [`write`](replication.py#L65-L83): the three modes are three lines, [68](replication.py#L77), [70](replication.py#L79) and [72](replication.py#L81): acknowledge now, at the first arrival, or at the last.
-- [`read`](replication.py#L85-L97): with a `min_lsn` token, a lagging replica can't answer, and the read goes to the primary ([line 91](replication.py#L91)).
-- [`fail_over`](replication.py#L99-L113): promote the most up-to-date survivor and list the acknowledged writes it doesn't have. `survivors` models losing replicas in the same incident.
+- [`read`](replication.py#L85-L99): with a `min_lsn` token, a lagging replica can't answer, and the read goes to the primary ([line 94](replication.py#L94)).
+- [`fail_over`](replication.py#L101-L115): promote the most up-to-date survivor and list the acknowledged writes it doesn't have. `survivors` models losing replicas in the same incident.
 
 ## Run it
 

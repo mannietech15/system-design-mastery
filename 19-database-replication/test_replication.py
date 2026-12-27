@@ -58,6 +58,15 @@ class ReadTest(unittest.TestCase):
         lsn, _ = database.write("k", "mine", 0)
         self.assertEqual(database.read("k", database.replicas[0], 20, min_lsn=lsn), ("mine", "r0"))
 
+    def test_the_primary_does_not_return_a_write_that_has_not_happened_yet(self) -> None:
+        database = db("async")
+        lsn, _ = database.write("k", "old", 0)
+        database.write("k", "new", 100)
+        slow = database.replicas[1]
+        self.assertEqual(database.read("k", slow, 5, min_lsn=lsn), ("old", "primary"))
+        # A write is on the primary from the moment it's made.
+        self.assertEqual(database.read("k", slow, 100, min_lsn=lsn + 1), ("new", "primary"))
+
 
 class FailoverTest(unittest.TestCase):
     def run_writes(self, mode: str) -> ReplicatedDatabase:

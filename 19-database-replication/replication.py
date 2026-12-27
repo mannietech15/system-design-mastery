@@ -89,7 +89,9 @@ class ReplicatedDatabase:
         upto = replica.lsn_at(now_ms)
         source = replica.name
         if upto < min_lsn:
-            upto, source = len(self.log), "primary"  # too stale for this client: ask the leader
+            # Too stale for this client: ask the primary. It has every write made by now, but not
+            # the ones the simulation has already queued up for later.
+            upto, source = bisect.bisect_right(self.written_at, now_ms), "primary"
         value = None
         for entry_key, entry_value in self.log[:upto]:
             if entry_key == key:
