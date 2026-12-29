@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import random
 import unittest
+from unittest.mock import Mock
 
 from capacity import (Assumptions, estimate, human, round_to_one_digit, simulate_servers,
                       workers_needed)
@@ -66,6 +67,15 @@ class EstimateTest(unittest.TestCase):
 
 
 class QueueTest(unittest.TestCase):
+    def test_p99_covers_at_least_99_percent_of_requests(self) -> None:
+        # Arrivals 2 s apart, each taking 1 s except the last, which takes 10 s.
+        for requests, expected in ((2, 10), (99, 10), (100, 1)):
+            with self.subTest(requests=requests):
+                rng = Mock(spec=random.Random)
+                rng.expovariate.side_effect = [2, 1] * (requests - 1) + [2, 10]
+                stats = simulate_servers(1, 1, 1, requests, rng)
+                self.assertEqual(stats.p99_latency, expected)
+
     def test_littles_law_holds_for_any_load(self) -> None:
         # The property the chapter teaches: in flight = arrival rate x time in the system,
         # measured independently from the events, whatever the load and pool size.

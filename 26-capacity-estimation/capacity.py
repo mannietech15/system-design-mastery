@@ -119,9 +119,9 @@ def simulate_servers(arrival_rate: float, service_time: float, workers: int, req
             busy_area += min(in_flight, workers) * span  # beyond `workers`, the rest wait
     window = now - window_start
     latencies.sort()
-    return QueueStats(requests / now, sum(latencies) / requests,
-                      latencies[int(0.99 * (requests - 1))], in_flight_area / window,
-                      busy_area / (workers * window))
+    p99 = latencies[-1 - requests // 100]  # At most 1% of requests can take longer.
+    return QueueStats(requests / now, sum(latencies) / requests, p99,
+                      in_flight_area / window, busy_area / (workers * window))
 
 
 def workers_needed(peak_qps: float, seconds_per_request: float,
